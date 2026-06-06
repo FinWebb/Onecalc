@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Onecalc</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1E3D38">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Onecalc">
+
+  <!-- Generate a PNG apple-touch-icon via canvas (iOS requires PNG) -->
+  <script>
+    (function () {
+      const S = 512, R = 112;
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3D7068';
+      ctx.beginPath();
+      ctx.moveTo(R, 0); ctx.lineTo(S - R, 0);
+      ctx.arcTo(S, 0, S, R, R); ctx.lineTo(S, S - R);
+      ctx.arcTo(S, S, S - R, S, R); ctx.lineTo(R, S);
+      ctx.arcTo(0, S, 0, S - R, R); ctx.lineTo(0, R);
+      ctx.arcTo(0, 0, R, 0, R);
+      ctx.fill();
+      ctx.fillStyle = '#e6d488';
+      ctx.font = 'bold 230px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('1C', 256, 318);
+      const link = document.createElement('link');
+      link.rel = 'apple-touch-icon';
+      link.href = c.toDataURL('image/png');
+      document.head.appendChild(link);
+    })();
+  </script>
+  <script src="assets/tailwind.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            emerald: { 1000: '#064e3b' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { margin: 0; background: #1E3D38; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="assets/react.production.min.js"></script>
+  <script src="assets/react-dom.production.min.js"></script>
+  <script src="assets/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useMemo, useRef, useEffect } = React;
+
+    // ---------- inline Lucide-style SVG icon components ----------
+    const Ico = ({ size = 24, sw = 2, cls = '', children }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round"
+        strokeLinejoin="round" className={cls}>{children}</svg>
+    );
+
+    const TrendingUp    = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></Ico>;
+    const TrendingDown  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></Ico>;
+    const Wallet        = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></Ico>;
+    const Target        = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></Ico>;
+    const CreditCard    = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></Ico>;
+    const ArrowLeft     = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></Ico>;
+    const Edit3         = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></Ico>;
+    const Plus          = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M5 12h14"/><path d="M12 5v14"/></Ico>;
+    const Check         = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M4 12 9 18 20 6"/></Ico>;
+    const ChevronRight  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="m9 18 6-6-6-6"/></Ico>;
+    const Trash2        = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></Ico>;
+    const ExternalLink  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></Ico>;
+    const RefreshCw     = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></Ico>;
+
+    // ---------- pure calculation engines ----------
+
+    const sumItems = (items) => (items || []).reduce((s, it) => s + (+it.amount || 0), 0);
+
+    const calcBudget = (d, extraIncome = 0) => {
+      const income = sumItems(d.income) + extraIncome;
+      const expenseKeys = ['housing','transportation','food','health','personal','debt','other'];
+      const expenses = expenseKeys.reduce((s, k) => s + sumItems(d[k]), 0);
+      const savings = sumItems(d.savings);
+      const netCashFlow = income - expenses - savings;
+      const savingsRate = income > 0 ? savings / income : 0;
+      const expenseRate = income > 0 ? expenses / income : 0;
+      return { income, expenses, savings, netCashFlow, savingsRate, expenseRate };
+    };
+
+    const sumHoldings = (items) => (items || []).reduce((s, h) => {
+      const shares = +h.shares || 0;
+      const price  = +h.price  || 0;
+      return s + shares * price;
+    }, 0);
+
+    const calcNetWorth = (d) => {
+      const totalAssets =
+        sumItems(d.cash) + sumHoldings(d.investments) + sumAllRetirement(d) +
+        sumItems(d.realEstate) + sumItems(d.vehicles) + sumItems(d.otherAssets);
+      const liabilityKeys = ['creditCards','mortgage','autoLoans','studentLoans','otherDebts'];
+      const totalLiabilities = liabilityKeys.reduce((s, k) => s + sumItems(d[k]), 0);
+      const netWorth     = totalAssets - totalLiabilities;
+      const debtToAsset  = totalAssets > 0 ? totalLiabilities / totalAssets : 0;
+      const liquidPct    = totalAssets > 0 ? sumItems(d.cash) / totalAssets : 0;
+      return { totalAssets, totalLiabilities, netWorth, debtToAsset, liquidPct };
+    };
+
+    const calcFreedom = (d) => {
+      const currentAge = +d.currentAge || 0;
+      const retireAge  = +d.retireAge  || 0;
+      const deathAge   = +d.deathAge   || 0;
+      const r          = (+d.returnRate || 0) / 100;
+      const incomeToday = +d.annualWithdrawal || 0;
+      const g          = (+d.inflation || 0) / 100;
+      const gc         = (+d.contribGrowth || 0) / 100;
+      const PV0        = +d.currentSavings || 0;
+
+      const N = Math.max(0, retireAge - currentAge);
+      const n = Math.max(0, deathAge  - retireAge);
+      if (N === 0 || r === 0 || n === 0) return null;
+
+      const C1 = incomeToday * Math.pow(1 + g, N);
+
+      let nestEgg;
+      if (Math.abs(r - g) < 1e-9) {
+        nestEgg = C1 * n / (1 + r);
+      } else {
+        nestEgg = C1 / (r - g) * (1 - Math.pow((1 + g) / (1 + r), n));
+      }
+
+      const fvCurrent = PV0 * Math.pow(1 + r, N);
+      const gap       = Math.max(0, nestEgg - fvCurrent);
+
+      const i   = r / 12;
+      const s12 = (Math.pow(1 + i, 12) - 1) / i;
+      const R   = Math.pow(1 + i, 12) - 1;
+      let geomSum;
+      if (Math.abs(R - gc) < 1e-9) {
+        geomSum = N * Math.pow(1 + R, N - 1);
+      } else {
+        geomSum = (Math.pow(1 + R, N) - Math.pow(1 + gc, N)) / (R - gc);
+      }
+      const denom      = s12 * geomSum;
+      const monthlyPMT = gap === 0 || denom === 0 ? 0 : gap / denom;
+
+      return { nestEgg, fvCurrent, gap, monthlyPMT, yearsToRetire: N, inflatedIncome: C1, stepUpRate: gc, onTrack: gap === 0 };
+    };
+
+    const calcDebt = (debts) => {
+      const valid         = debts.filter(d => +d.balance > 0);
+      const totalDebt     = valid.reduce((s, d) => s + +d.balance, 0);
+      const totalMin      = valid.reduce((s, d) => s + (+d.minPayment || 0), 0);
+      const totalExtra    = valid.reduce((s, d) => s + (+d.extra || 0), 0);
+      const totalPayment  = valid.reduce((s, d) => s + (+d.payment || 0), 0);
+      const monthlyInterest = valid.reduce((s, d) => s + +d.balance * ((+d.apr || 0) / 100) / 12, 0);
+      const wAvgApr       = totalDebt > 0
+        ? valid.reduce((s, d) => s + +d.balance * (+d.apr || 0), 0) / totalDebt : 0;
+
+      const projections = valid.map(d => {
+        const i   = (+d.apr || 0) / 100 / 12;
+        const pmt = +d.payment || 0;
+        const bal = +d.balance;
+        if (pmt <= bal * i || pmt === 0) return { ...d, months: Infinity, totalInterest: Infinity };
+        const months       = Math.ceil(-Math.log(1 - (bal * i) / pmt) / Math.log(1 + i));
+        const totalInterest = pmt * months - bal;
+        return { ...d, months, totalInterest };
+      });
+
+      const maxMonths    = projections.reduce((m, p) => Math.max(m, isFinite(p.months) ? p.months : 0), 0);
+      const totalInterest = projections.reduce((s, p) => s + (isFinite(p.totalInterest) ? p.totalInterest : 0), 0);
+
+      return { totalDebt, totalMin, totalExtra, totalPayment, monthlyInterest, wAvgApr, projections, maxMonths, totalInterest };
+    };
+
+    // ---------- formatters ----------
+
+    const fmt$ = (n) => {
+      if (n === null || n === undefined || isNaN(n)) return '$0';
+      const abs  = Math.abs(n);
+      const sign = n < 0 ? '-' : '';
+      if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
+      return `${sign}$${Math.round(abs).toLocaleString()}`;
+    };
+    const fmt$exact = (n) => {
+      if (n === null || n === undefined || isNaN(n)) return '$0';
+      return `${n < 0 ? '-' : ''}$${Math.round(Math.abs(n)).toLocaleString()}`;
+    };
+    const fmtPct = (n) => `${(n * 100).toFixed(1)}%`;
+
+    // ---------- price + dividend fetch ----------
+    // Uses the chart endpoint (v8/finance/chart) with range=1y&events=dividends so that
+    // price AND trailing dividend history come back in one reliable call, avoiding the
+    // fragile quoteSummary endpoint which requires Yahoo auth cookies.
+
+    const parseYahooChart = (data) => {
+      const result = data?.chart?.result?.[0];
+      const meta   = result?.meta;
+      if (!meta?.regularMarketPrice) return null;
+
+      // Sum all dividend payments in the trailing 12 months → annual rate per share
+      const divEvents  = result?.events?.dividends || {};
+      const oneYearAgo = Date.now() / 1000 - 365.25 * 86400;
+      const recentDivs = Object.values(divEvents).filter(d => d.date >= oneYearAgo);
+      const dividendRate = recentDivs.reduce((sum, d) => sum + (d.amount || 0), 0);
+
+      // Most recent dividend payment date
+      const sorted = Object.values(divEvents).sort((a, b) => b.date - a.date);
+      const dividendDate = sorted[0]?.date || null;
+
+      return {
+        price: meta.regularMarketPrice,
+        previousClose: meta.previousClose || meta.chartPreviousClose,
+        currency: meta.currency || 'USD',
+        dividendRate,
+        exDividendDate: null,
+        dividendDate,
+      };
+    };
+
+    const fetchStockData = async (symbol) => {
+      const sym = symbol.trim().toUpperCase();
+      if (!sym) return null;
+      // interval=3mo keeps the payload small; events=dividends adds the dividend history
+      const path = `/v8/finance/chart/${encodeURIComponent(sym)}?interval=3mo&range=1y&events=dividends`;
+      const urls = [
+        `https://query1.finance.yahoo.com${path}`,
+        `https://query2.finance.yahoo.com${path}`,
+      ];
+
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) { const r = parseYahooChart(await res.json()); if (r) return r; }
+        } catch {}
+      }
+      for (const url of urls) {
+        try {
+          const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`);
+          if (res.ok) { const r = parseYahooChart(await res.json()); if (r) return r; }
+        } catch {}
+      }
+      try {
+        const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(urls[0])}`);
+        if (res.ok) {
+          const w = await res.json();
+          const r = parseYahooChart(JSON.parse(w.contents));
+          if (r) return r;
+        }
+      } catch {}
+
+      return null;
+    };
+
+    // fetchPrice kept as a thin alias so any code that still calls it works
+    const fetchPrice = fetchStockData;
+
+    // ---------- shared input helpers ----------
+
+    const withCommas = (raw) => {
+      if (raw === '' || raw === null || raw === undefined) return '';
+      const [intPart, decPart] = String(raw).split('.');
+      const withSep = intPart ? Number(intPart).toLocaleString('en-US') : '';
+      return decPart !== undefined ? `${withSep}.${decPart}` : withSep;
+    };
+
+    const cleanNumeric = (s) => {
+      const v     = s.replace(/[^0-9.]/g, '');
+      const parts = v.split('.');
+      return parts.length > 2 ? parts[0] + '.' + parts.slice(1).join('') : v;
+    };
+
+    // ---------- drill-down components ----------
+
+    const CategoryRow = ({ label, total, items, onClick, sublabel }) => {
+      const count = (items || []).filter(it => {
+        if (+it.amount > 0) return true;
+        if (it.symbol && (+it.shares > 0)) return true;
+        return false;
+      }).length;
+      return (
+        <button onClick={onClick} className="w-full flex items-center justify-between bg-[#4A7E75] hover:bg-[#4A7E75] rounded-xl px-4 py-3.5 mb-2.5 border border-[#1E3D38] transition-colors">
+          <div className="text-left">
+            <div className="text-[15px] font-semibold text-white">{label}</div>
+            <div className="text-[12px] text-white/55 mt-0.5">
+              {count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : (sublabel || 'Tap to add')}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[16px] font-semibold text-white tabular-nums">{fmt$exact(total)}</span>
+            <ChevronRight size={18} className="text-white/40" />
+          </div>
+        </button>
+      );
+    };
+
+    const HoldingsEditor = ({ title, subtitle, accountPlaceholder, items, setItems, onBack }) => {
+      const [refreshing, setRefreshing]   = useState(false);
+      const [lastRefresh, setLastRefresh] = useState(null);
+      const [fetchErrors, setFetchErrors] = useState([]);
+      const [saved, setSaved]             = useState(false);
+
+      const handleDone = async () => {
+        await refreshAll();
+        setSaved(true);
+        setTimeout(() => setSaved(false), 1800);
+      };
+
+      const update = (i, key, val) => {
+        const next = [...items];
+        next[i] = { ...next[i], [key]: val };
+        setItems(next);
+      };
+      const addItem    = () => setItems([...items, { symbol: '', shares: '', costBasis: '', price: '', previousClose: '', account: '' }]);
+      const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+
+      const refreshAll = async () => {
+        if (refreshing) return;
+        setRefreshing(true);
+        const next   = [...items];
+        const errors = [];
+        await Promise.all(items.map(async (h, i) => {
+          if (!h.symbol) return;
+          const data = await fetchStockData(h.symbol);
+          if (data) {
+            next[i] = { ...next[i], price: data.price, previousClose: data.previousClose, dividendRate: data.dividendRate || 0, exDividendDate: data.exDividendDate || null, dividendDate: data.dividendDate || null, fetchError: false };
+          } else {
+            next[i] = { ...next[i], fetchError: true };
+            errors.push(h.symbol);
+          }
+        }));
+        setItems(next);
+        setLastRefresh(new Date());
+        setFetchErrors(errors);
+        setRefreshing(false);
+      };
+
+      useEffect(() => {
+        if (items.some(h => h.symbol)) refreshAll();
+      }, []);
+
+      const totals = items.reduce((acc, h) => {
+        const shares      = +h.shares || 0;
+        const price       = +h.price  || 0;
+        const cost        = +h.costBasis || 0;
+        const marketValue = shares * price;
+        const totalCost   = shares * cost;
+        const dayChange   = price && h.previousClose ? (price - +h.previousClose) * shares : 0;
+        acc.marketValue   += marketValue;
+        acc.totalCost     += totalCost;
+        acc.dayChange     += dayChange;
+        acc.annualDivs    += shares * (+h.dividendRate || 0);
+        return acc;
+      }, { marketValue: 0, totalCost: 0, dayChange: 0, annualDivs: 0 });
+
+      const totalGain    = totals.marketValue - totals.totalCost;
+      const totalGainPct = totals.totalCost > 0 ? (totalGain / totals.totalCost) * 100 : 0;
+      const dayChangePct = totals.marketValue > 0 ? (totals.dayChange / (totals.marketValue - totals.dayChange)) * 100 : 0;
+
+      return (
+        <>
+          <div className="px-6 pt-2 pb-4 flex items-center justify-between">
+            <button onClick={onBack} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> <span className="text-[15px]">Back</span>
+            </button>
+            <div className="text-[15px] font-bold text-white tabular-nums">{fmt$exact(totals.marketValue)}</div>
+          </div>
+          <div className="px-6 pb-6">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-[28px] font-bold tracking-tight text-white">{title}</h2>
+              <button
+                onClick={refreshAll}
+                disabled={refreshing || items.length === 0}
+                className="p-2 rounded-full hover:bg-[#4A7E75] disabled:opacity-30 transition-colors"
+                title="Refresh prices"
+              >
+                <RefreshCw size={16} className={`text-white ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+            <p className="text-white/60 mb-4 text-[15px]">{subtitle}</p>
+
+            {totals.marketValue > 0 && (
+              <div className="bg-[#4A7E75] rounded-2xl p-4 mb-5 border border-[#1E3D38]">
+                <div className="text-[11px] uppercase tracking-widest text-white/55 mb-1">Holdings Summary</div>
+                <div className="text-[26px] font-bold text-white tabular-nums leading-none">{fmt$exact(totals.marketValue)}</div>
+                <div className="flex gap-4 mt-2 text-[12px]">
+                  {totals.dayChange !== 0 && (
+                    <div className={totals.dayChange >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                      {totals.dayChange >= 0 ? '▲' : '▼'} {fmt$exact(Math.abs(totals.dayChange))} ({Math.abs(dayChangePct).toFixed(2)}%) Today
+                    </div>
+                  )}
+                  {totals.totalCost > 0 && (
+                    <div className={totalGain >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                      Unrealized {totalGain >= 0 ? '+' : ''}{fmt$exact(totalGain)} ({totalGainPct.toFixed(2)}%)
+                    </div>
+                  )}
+                </div>
+                {totals.annualDivs > 0 && (
+                  <div className="mt-2 pt-2 border-t border-[#1E3D38] flex items-center justify-between">
+                    <span className="text-[11px] text-emerald-400/80">Dividend income</span>
+                    <div className="text-right">
+                      <span className="text-[12px] font-semibold text-emerald-400 tabular-nums">{fmt$exact(totals.annualDivs / 12)}/mo</span>
+                      <span className="text-[11px] text-white/40 ml-2">({fmt$exact(totals.annualDivs)}/yr)</span>
+                    </div>
+                  </div>
+                )}
+                {lastRefresh && (
+                  <div className="text-[10px] text-white/40 mt-2">Updated {lastRefresh.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+                )}
+              </div>
+            )}
+
+            {fetchErrors.length > 0 && (
+              <div className="bg-red-100 border border-red-300 rounded-xl px-4 py-3 mb-4">
+                <div className="text-[12px] font-semibold text-red-700 mb-1">⚠ Couldn't fetch prices for: {fetchErrors.join(', ')}</div>
+                <div className="text-[11px] text-red-600/70">Check the ticker symbol or enter the price manually below.</div>
+              </div>
+            )}
+
+            {items.length === 0 && (
+              <div className="text-center text-white/50 text-[14px] py-8">
+                No holdings yet. Add your first one below.
+              </div>
+            )}
+
+            {items.map((h, i) => {
+              const shares      = +h.shares || 0;
+              const price       = +h.price  || 0;
+              const cost        = +h.costBasis || 0;
+              const marketValue = shares * price;
+              const totalCost   = shares * cost;
+              const gain        = marketValue - totalCost;
+              const gainPct     = totalCost > 0 ? (gain / totalCost) * 100 : 0;
+              const dayChg      = price && h.previousClose ? (price - +h.previousClose) * shares : 0;
+              const annualDiv   = shares * (+h.dividendRate || 0);
+              const monthlyDiv  = annualDiv / 12;
+              const quarterlyDiv = annualDiv / 4;
+              const fmtDivDate  = (ts) => {
+                if (!ts) return null;
+                const d = new Date(ts * 1000);
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+              };
+              const exDivStr  = fmtDivDate(h.exDividendDate);
+              const payDivStr = fmtDivDate(h.dividendDate);
+              const nextExDivIsFuture = h.exDividendDate && (h.exDividendDate * 1000 > Date.now());
+
+              return (
+                <div key={i} className="bg-[#4A7E75] rounded-2xl p-4 mb-3 border border-[#1E3D38]">
+                  <div className="flex items-center justify-between mb-2">
+                    <input
+                      type="text"
+                      value={h.symbol}
+                      onChange={e => update(i, 'symbol', e.target.value.toUpperCase().replace(/[^A-Z0-9.\-]/g, ''))}
+                      placeholder="TICKER"
+                      className="bg-transparent outline-none text-[18px] font-bold text-white placeholder:text-white/40/30 w-28 tracking-wide"
+                    />
+                    <div className="flex items-center gap-2">
+                      {price > 0 && (
+                        <div className="text-right">
+                          <div className="text-[14px] font-bold text-white tabular-nums">${price.toFixed(2)}</div>
+                          {h.previousClose && (
+                            <div className={`text-[11px] tabular-nums ${price >= +h.previousClose ? 'text-emerald-400' : 'text-red-400'}`}>
+                              {price >= +h.previousClose ? '▲' : '▼'} {((price - +h.previousClose) / +h.previousClose * 100).toFixed(2)}%
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <button onClick={() => removeItem(i)} className="text-white/40 hover:text-red-400 p-1">
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={h.account || ''}
+                    onChange={e => update(i, 'account', e.target.value)}
+                    placeholder={accountPlaceholder}
+                    className="w-full bg-transparent outline-none text-[12px] text-white/60 placeholder:text-white/40/30 mb-3"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-white/55 mb-1">Shares</div>
+                      <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
+                        <input
+                          type="text" inputMode="decimal"
+                          value={h.shares}
+                          onChange={e => update(i, 'shares', cleanNumeric(e.target.value))}
+                          placeholder="0"
+                          className="flex-1 bg-transparent outline-none text-[14px] font-medium tabular-nums text-white min-w-0"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-white/55 mb-1">Avg cost / share</div>
+                      <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
+                        <span className="text-white/50 text-[13px]">$</span>
+                        <input
+                          type="text" inputMode="decimal"
+                          value={h.costBasis}
+                          onChange={e => update(i, 'costBasis', cleanNumeric(e.target.value))}
+                          placeholder="0"
+                          className="flex-1 bg-transparent outline-none text-[14px] ml-1 font-medium tabular-nums text-white min-w-0"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+
+                  {marketValue > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="bg-[#3D7068] rounded-lg p-2 border border-[#1E3D38] text-center">
+                        <div className="text-[10px] text-white/50">Market Value</div>
+                        <div className="text-[12px] font-bold text-white tabular-nums">{fmt$exact(marketValue)}</div>
+                      </div>
+                      <div className="bg-[#3D7068] rounded-lg p-2 border border-[#1E3D38] text-center">
+                        <div className="text-[10px] text-white/50">Total Gain</div>
+                        <div className={`text-[12px] font-bold tabular-nums ${gain >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                          {totalCost > 0 ? `${gain >= 0 ? '+' : ''}${gainPct.toFixed(1)}%` : '—'}
+                        </div>
+                      </div>
+                      <div className="bg-[#3D7068] rounded-lg p-2 border border-[#1E3D38] text-center">
+                        <div className="text-[10px] text-white/50">Your Dividend</div>
+                        {annualDiv > 0 ? (
+                          <>
+                            <div className="text-[12px] font-bold text-emerald-400 tabular-nums">{fmt$exact(annualDiv)}</div>
+                            {payDivStr && (
+                              <div className="text-[9px] text-emerald-400/60 leading-tight mt-0.5">
+                                last {new Date(h.dividendDate * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div className="text-[12px] font-bold text-white/30">—</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <button onClick={addItem} className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+              <Plus size={16} /> Add holding
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    const LineItemEditor = ({ title, subtitle, placeholder, items, setItems, onBack }) => {
+      const update    = (i, key, val) => { const next = [...items]; next[i] = { ...next[i], [key]: val }; setItems(next); };
+      const addItem   = () => setItems([...items, { name: '', amount: '' }]);
+      const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+      const total      = sumItems(items);
+
+      return (
+        <>
+          <div className="px-6 pt-2 pb-4 flex items-center justify-between">
+            <button onClick={onBack} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> <span className="text-[15px]">Back</span>
+            </button>
+            <div className="text-[15px] font-bold text-white tabular-nums">{fmt$exact(total)}</div>
+          </div>
+          <div className="px-6 pb-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">{title}</h2>
+            <p className="text-white/60 mb-6 text-[15px]">{subtitle}</p>
+            {items.length === 0 && (
+              <div className="text-center text-white/50 text-[14px] py-8">No items yet. Add your first one below.</div>
+            )}
+            {items.map((it, i) => (
+              <div key={i} className="bg-[#4A7E75] rounded-xl p-3 mb-3 border border-[#1E3D38]">
+                <div className="flex items-center justify-between mb-2">
+                  <input
+                    type="text"
+                    value={it.name}
+                    onChange={e => update(i, 'name', e.target.value)}
+                    placeholder={placeholder}
+                    className="bg-transparent outline-none text-[15px] font-semibold text-white placeholder:text-white/40 flex-1"
+                  />
+                  <button onClick={() => removeItem(i)} className="text-white hover:text-red-400 p-1">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
+                  <span className="text-white/50 text-[15px]">$</span>
+                  <input
+                    type="text" inputMode="decimal"
+                    value={withCommas(it.amount)}
+                    onChange={e => update(i, 'amount', cleanNumeric(e.target.value))}
+                    placeholder="0"
+                    className="flex-1 bg-transparent outline-none text-[16px] ml-1 font-medium tabular-nums text-white"
+                  />
+                </div>
+              </div>
+            ))}
+            <button onClick={addItem} className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+              <Plus size={16} /> Add item
+            </button>
+            <button onClick={onBack} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full mt-4 transition-colors">
+              Done
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    // ---------- Income editor (type picker + SSA link) ----------
+
+    const INCOME_TYPES = [
+      { label: 'W-2 / Full-time job',      name: 'W-2 Employment'     },
+      { label: 'Part-time job',             name: 'Part-time job'      },
+      { label: 'Self-employed / Freelance', name: 'Freelance'          },
+      { label: 'Rental income',             name: 'Rental income'      },
+      { label: 'Social Security',           name: 'Social Security', ssa: true },
+      { label: 'Pension / Annuity',         name: 'Pension'            },
+      { label: 'Child support / Alimony',   name: 'Child support'      },
+      { label: 'Other income',              name: 'Other income'       },
+    ];
+
+    const IncomeEditor = ({ items, setItems, onBack }) => {
+      const [showMenu, setShowMenu] = useState(false);
+      const update     = (i, key, val) => { const next = [...items]; next[i] = { ...next[i], [key]: val }; setItems(next); };
+      const addItem    = (type) => { setItems([...items, { name: type.name, amount: '', _ssa: type.ssa || false }]); setShowMenu(false); };
+      const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+      const total      = sumItems(items);
+
+      return (
+        <>
+          <div className="px-6 pt-2 pb-4 flex items-center justify-between">
+            <button onClick={onBack} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> <span className="text-[15px]">Back</span>
+            </button>
+            <div className="text-[15px] font-bold text-white tabular-nums">{fmt$exact(total)}</div>
+          </div>
+          <div className="px-6 pb-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Income sources</h2>
+            <p className="text-white/60 mb-6 text-[15px]">Monthly take-home from each paycheck or income stream.</p>
+            {items.length === 0 && !showMenu && (
+              <div className="text-center text-white/50 text-[14px] py-8">No income added yet. Add a source below.</div>
+            )}
+            {items.map((it, i) => (
+              <div key={i} className="bg-[#4A7E75] rounded-xl p-3 mb-3 border border-[#1E3D38]">
+                <div className="flex items-center justify-between mb-2">
+                  <input
+                    type="text"
+                    value={it.name}
+                    onChange={e => update(i, 'name', e.target.value)}
+                    placeholder="Income source"
+                    className="bg-transparent outline-none text-[15px] font-semibold text-white placeholder:text-white/40 flex-1"
+                  />
+                  <button onClick={() => removeItem(i)} className="text-white hover:text-red-400 p-1">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                {it._ssa && (
+                  <a
+                    href="https://www.ssa.gov/myaccount"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-[12px] text-emerald-400 hover:text-emerald-300 mb-2.5 transition-colors"
+                  >
+                    <ExternalLink size={11} />
+                    Find your benefit amount at ssa.gov/myaccount
+                  </a>
+                )}
+                <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
+                  <span className="text-white/50 text-[15px]">$</span>
+                  <input
+                    type="text" inputMode="decimal"
+                    value={withCommas(it.amount)}
+                    onChange={e => update(i, 'amount', cleanNumeric(e.target.value))}
+                    placeholder="0"
+                    className="flex-1 bg-transparent outline-none text-[16px] ml-1 font-medium tabular-nums text-white"
+                  />
+                </div>
+              </div>
+            ))}
+            {showMenu ? (
+              <div className="bg-[#4A7E75] rounded-2xl border border-[#1E3D38] mb-4 overflow-hidden shadow-lg">
+                {INCOME_TYPES.map(t => (
+                  <button key={t.label} onClick={() => addItem(t)}
+                    className="w-full text-left px-5 py-3.5 text-[15px] font-medium text-white hover:bg-[#1E3D38] border-b border-[#1E3D38] last:border-0 transition-colors flex items-center justify-between">
+                    <span>{t.label}</span>
+                    {t.ssa && <span className="text-[11px] text-emerald-400/70">ssa.gov</span>}
+                  </button>
+                ))}
+                <button onClick={() => setShowMenu(false)}
+                  className="w-full text-center px-5 py-3 text-[13px] text-white/60 hover:bg-[#1E3D38] transition-colors">
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setShowMenu(true)}
+                className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+                <Plus size={16} /> Add income source
+              </button>
+            )}
+            <button onClick={onBack} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full mt-4 transition-colors">
+              Done
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    // ---------- Field ----------
+
+    const Field = ({ label, value, onChange, prefix = '$', suffix }) => {
+      const isMoney = prefix === '$';
+      return (
+        <label className="block mb-5">
+          <div className="text-[13px] text-white/55 mb-1.5 tracking-wide">{label}</div>
+          <div className="flex items-center bg-[#4A7E75] rounded-xl px-4 py-3.5 border border-[#1E3D38] focus-within:border-emerald-400 focus-within:bg-[#4A7E75] transition-all">
+            {prefix && <span className="text-white mr-1.5 text-[17px]">{prefix}</span>}
+            <input
+              type="text" inputMode="decimal"
+              value={isMoney ? withCommas(value) : value}
+              onChange={e => onChange(cleanNumeric(e.target.value))}
+              placeholder="0"
+              className="flex-1 bg-transparent outline-none text-[17px] font-medium text-white placeholder:text-white/40 tabular-nums"
+            />
+            {suffix && <span className="text-white ml-2 text-[15px]">{suffix}</span>}
+          </div>
+        </label>
+      );
+    };
+
+    // ---------- Budget intake ----------
+
+    const BUDGET_META = {
+      income:         { title: 'Income sources',       subtitle: 'Monthly take-home from each paycheck or income stream.',     placeholder: 'e.g. Main job, side gig' },
+      housing:        { title: 'Housing costs',         subtitle: 'Monthly rent or mortgage, utilities, and home upkeep.',      placeholder: 'e.g. Rent, Electric, Internet' },
+      transportation: { title: 'Transportation',        subtitle: 'Monthly cost of getting around.',                            placeholder: 'e.g. Gas, Car insurance, Transit' },
+      food:           { title: 'Food & dining',         subtitle: 'Monthly food spending.',                                     placeholder: 'e.g. Groceries, Restaurants' },
+      health:         { title: 'Health & insurance',    subtitle: 'Monthly insurance expenses.',                                placeholder: 'e.g. Health insurance, Gym' },
+      personal:       { title: 'Personal & lifestyle',  subtitle: 'Monthly subscriptions and memberships.',                    placeholder: 'e.g. Netflix, Hobbies' },
+      debt:           { title: 'Debt payments',         subtitle: 'Monthly payments on what you owe.',                         placeholder: 'e.g. Student loan, Credit card' },
+      other:          { title: 'Everything else',       subtitle: "Monthly costs that don't fit elsewhere.",                   placeholder: 'e.g. Charity, Gifts' },
+      savings:        { title: 'Savings & investing',   subtitle: 'Monthly amount going to savings or investments.',            placeholder: 'e.g. 401k, Roth IRA, Brokerage' },
+    };
+
+    const BudgetIntake = ({ data, setData, drilledInto, setDrilledInto, monthlyDividends = 0 }) => {
+      if (drilledInto) {
+        if (drilledInto === 'income') {
+          return (
+            <IncomeEditor
+              items={data.income || []}
+              setItems={(items) => setData({ ...data, income: items })}
+              onBack={() => setDrilledInto(null)}
+            />
+          );
+        }
+        const meta = BUDGET_META[drilledInto];
+        return (
+          <LineItemEditor
+            title={meta.title}
+            subtitle={meta.subtitle}
+            placeholder={meta.placeholder}
+            items={data[drilledInto] || []}
+            setItems={(items) => setData({ ...data, [drilledInto]: items })}
+            onBack={() => setDrilledInto(null)}
+          />
+        );
+      }
+
+      const r = calcBudget(data, monthlyDividends);
+      return (
+        <div className="px-6 pb-8">
+          <div className="sticky top-0 z-10 bg-[#3D7068] pt-6 pb-4 -mx-6 px-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Your monthly money</h2>
+            <p className="text-white/60 text-[15px]">All numbers are monthly. Click any category to add named line items.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-6 pt-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-2">Income</div>
+              <CategoryRow label="Income" total={sumItems(data.income)} items={data.income} onClick={() => setDrilledInto('income')} sublabel="paychecks, side income…" />
+              {monthlyDividends > 0 && (
+                <div className="w-full flex items-center justify-between bg-[#3D7068] rounded-xl px-4 py-3.5 mb-2.5 border border-dashed border-emerald-700/50">
+                  <div className="text-left">
+                    <div className="text-[15px] font-semibold text-white">Dividend income</div>
+                    <div className="text-[12px] text-emerald-400/80 mt-0.5">auto · from investments</div>
+                  </div>
+                  <span className="text-[16px] font-semibold text-emerald-400 tabular-nums">{fmt$exact(monthlyDividends)}</span>
+                </div>
+              )}
+              <div className="text-[11px] uppercase tracking-widest text-white mt-5 mb-2">Expenses</div>
+              <CategoryRow label="Housing" total={sumItems(data.housing)} items={data.housing} onClick={() => setDrilledInto('housing')} sublabel="rent, mortgage, utilities…" />
+              <CategoryRow label="Transportation" total={sumItems(data.transportation)} items={data.transportation} onClick={() => setDrilledInto('transportation')} sublabel="gas, insurance, transit…" />
+              <CategoryRow label="Food" total={sumItems(data.food)} items={data.food} onClick={() => setDrilledInto('food')} sublabel="groceries, dining out…" />
+              <CategoryRow label="Insurance" total={sumItems(data.health)} items={data.health} onClick={() => setDrilledInto('health')} sublabel="health, auto, life…" />
+              <CategoryRow label="Personal" total={sumItems(data.personal)} items={data.personal} onClick={() => setDrilledInto('personal')} sublabel="subscriptions, hobbies…" />
+              <CategoryRow label="Debt payments" total={sumItems(data.debt)} items={data.debt} onClick={() => setDrilledInto('debt')} sublabel="loans, credit cards…" />
+              <CategoryRow label="Everything else" total={sumItems(data.other)} items={data.other} onClick={() => setDrilledInto('other')} sublabel="anything that doesn't fit above" />
+              <div className="text-[11px] uppercase tracking-widest text-white mt-5 mb-2">Savings</div>
+              <CategoryRow label="Savings & investing" total={sumItems(data.savings)} items={data.savings} onClick={() => setDrilledInto('savings')} sublabel="401k, IRA, brokerage…" />
+            </div>
+            <div>
+              <div className="bg-[#4A7E75] rounded-2xl p-4 sticky top-[100px]">
+                <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">Monthly Summary</div>
+                <div className="flex justify-between text-[13px] text-white mb-1">
+                  <span>Income</span><span className="tabular-nums">{fmt$exact(r.income)}</span>
+                </div>
+                {monthlyDividends > 0 && (
+                  <div className="flex justify-between text-[12px] text-emerald-400/80 mb-1.5 pl-3">
+                    <span>↳ dividends</span><span className="tabular-nums">{fmt$exact(monthlyDividends)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[13px] text-white mb-1.5">
+                  <span>− Expenses</span><span className="tabular-nums">{fmt$exact(r.expenses)}</span>
+                </div>
+                <div className="flex justify-between text-[13px] text-white mb-2">
+                  <span>− Savings</span><span className="tabular-nums">{fmt$exact(r.savings)}</span>
+                </div>
+                <div className="flex justify-between text-[14px] font-semibold pt-2 border-t border-[#1E3D38]">
+                  <span className="text-white">Excess Cash</span>
+                  <span className={`tabular-nums ${r.netCashFlow >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{fmt$exact(r.netCashFlow)}</span>
+                </div>
+                {r.income > 0 && (
+                  <>
+                    <div className="mt-4 pt-3 border-t border-[#1E3D38]">
+                      <div className="flex justify-between text-[12px] text-white/70 mb-1.5">
+                        <span>Savings rate</span>
+                        <span className={`tabular-nums font-semibold ${r.savingsRate >= 0.2 ? 'text-emerald-400' : 'text-white'}`}>{fmtPct(r.savingsRate)}</span>
+                      </div>
+                      <div className="flex justify-between text-[12px] text-white/70">
+                        <span>Expense rate</span>
+                        <span className="tabular-nums">{fmtPct(r.expenseRate)}</span>
+                      </div>
+                    </div>
+                    <div className="bg-emerald-900/30 rounded-xl p-3 mt-3 text-[12px] text-white/70 leading-relaxed">
+                      {r.savingsRate >= 0.2 ? "Excellent. You're saving above the 20% benchmark." :
+                       r.savingsRate >= 0.1 ? "Decent foundation. Aim for 20%+ to accelerate freedom." :
+                       r.netCashFlow >= 0 ? "You have surplus — direct more to savings if you can." :
+                       "You're spending more than you earn. Trim expenses or grow income."}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ---------- Net Worth intake ----------
+
+    const NETWORTH_META = {
+      cash:         { title: 'Cash accounts',       subtitle: 'Checking, savings, money market accounts.',              placeholder: 'e.g. Chase Checking, Ally Savings' },
+      investments:  { title: 'Investments',          subtitle: 'Add tickers — prices update live.',                     placeholder: 'Account (e.g. Fidelity Brokerage)' },
+      retirement:   { title: 'Retirement holdings',  subtitle: 'Add tickers in your 401k, IRA, etc.',                  placeholder: 'Account (e.g. 401(k), Roth IRA)' },
+      realEstate:   { title: 'Real estate',          subtitle: 'Market value of properties you own.',                   placeholder: 'e.g. Primary home, Rental, Vacation' },
+      vehicles:     { title: 'Vehicles',             subtitle: 'Cars, trucks, motorcycles, boats — current value.',     placeholder: 'e.g. Honda Civic, Ford F-150' },
+      otherAssets:  { title: 'Other assets',         subtitle: 'Anything else of value you own.',                       placeholder: 'e.g. Business equity, Jewelry' },
+      creditCards:  { title: 'Credit card balances', subtitle: 'Current balance on each card.',                         placeholder: 'e.g. Chase Sapphire, Amex Gold' },
+      mortgage:     { title: 'Mortgages',            subtitle: 'Remaining balance on home loans.',                      placeholder: 'e.g. Primary mortgage, HELOC' },
+      autoLoans:    { title: 'Auto loans',           subtitle: 'Remaining balance on car loans or leases.',             placeholder: 'e.g. Toyota loan, Honda lease' },
+      studentLoans: { title: 'Student loans',        subtitle: 'Federal and private student debt.',                     placeholder: 'e.g. Federal direct, Sallie Mae' },
+      otherDebts:   { title: 'Other debts',          subtitle: 'Personal loans, medical bills, anything else.',         placeholder: 'e.g. Personal loan, Medical' },
+    };
+
+    const RetirementEditor = ({ data, setData, onBack }) => {
+      const [sub, setSub] = useState(null);
+      if (sub) {
+        const acct = RETIREMENT_ACCOUNTS.find(a => a.key === sub);
+        return (
+          <HoldingsEditor
+            title={acct.label}
+            subtitle={`Add individual tickers held in your ${acct.label}.`}
+            accountPlaceholder="Account name (e.g. Fidelity)"
+            items={data[sub] || []}
+            setItems={(items) => setData({ ...data, [sub]: items })}
+            onBack={() => setSub(null)}
+          />
+        );
+      }
+      const total = sumAllRetirement(data);
+      return (
+        <>
+          <div className="px-6 pt-2 pb-4 flex items-center justify-between">
+            <button onClick={onBack} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> <span className="text-[15px]">Back</span>
+            </button>
+            <div className="text-[15px] font-bold text-white tabular-nums">{fmt$exact(total)}</div>
+          </div>
+          <div className="px-6 pb-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Retirement holdings</h2>
+            <p className="text-white/60 mb-6 text-[15px]">Select an account type to add individual tickers.</p>
+            {RETIREMENT_ACCOUNTS.map(acct => (
+              <CategoryRow
+                key={acct.key}
+                label={acct.label}
+                total={sumHoldings(data[acct.key] || [])}
+                items={data[acct.key] || []}
+                onClick={() => setSub(acct.key)}
+                sublabel={acct.sublabel}
+              />
+            ))}
+          </div>
+        </>
+      );
+    };
+
+    const NetWorthIntake = ({ data, setData, drilledInto, setDrilledInto }) => {
+      const [goalAmount, setGoalAmount] = useState('');
+      const [goalYear,   setGoalYear]   = useState('');
+
+      if (drilledInto) {
+        if (drilledInto === 'retirement') {
+          return (
+            <RetirementEditor
+              data={data}
+              setData={setData}
+              onBack={() => setDrilledInto(null)}
+            />
+          );
+        }
+        const meta        = NETWORTH_META[drilledInto];
+        const useHoldings = drilledInto === 'investments';
+        if (useHoldings) {
+          return (
+            <HoldingsEditor
+              title={meta.title}
+              subtitle={meta.subtitle}
+              accountPlaceholder={meta.placeholder}
+              items={data[drilledInto] || []}
+              setItems={(items) => setData({ ...data, [drilledInto]: items })}
+              onBack={() => setDrilledInto(null)}
+            />
+          );
+        }
+        return (
+          <LineItemEditor
+            title={meta.title}
+            subtitle={meta.subtitle}
+            placeholder={meta.placeholder}
+            items={data[drilledInto] || []}
+            setItems={(items) => setData({ ...data, [drilledInto]: items })}
+            onBack={() => setDrilledInto(null)}
+          />
+        );
+      }
+
+      const r           = calcNetWorth(data);
+      const currentYear = new Date().getFullYear();
+      const goalAmt     = +cleanNumeric(goalAmount) || 0;
+      const goalYr      = parseInt(goalYear) || 0;
+      const yearsLeft   = goalYr > currentYear ? goalYr - currentYear : 0;
+      const gap         = Math.max(0, goalAmt - r.netWorth);
+      const pctDone     = goalAmt > 0 ? Math.min(100, (r.netWorth / goalAmt) * 100) : 0;
+
+      return (
+        <div className="px-6 pb-8">
+          <div className="sticky top-0 z-10 bg-[#3D7068] pt-6 pb-4 -mx-6 px-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Net Worth</h2>
+            <p className="text-white/60 text-[15px]">Click any category to add specific accounts.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-6 pt-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-2">Assets</div>
+              <CategoryRow label="Cash" total={sumItems(data.cash)} items={data.cash} onClick={() => setDrilledInto('cash')} sublabel="checking, savings…" />
+              <CategoryRow label="Investments" total={sumHoldings(data.investments)} items={data.investments} onClick={() => setDrilledInto('investments')} sublabel="stocks, ETFs (live prices)" />
+              <CategoryRow label="Retirement" total={sumAllRetirement(data)} items={RETIREMENT_ACCOUNTS.flatMap(a => data[a.key] || [])} onClick={() => setDrilledInto('retirement')} sublabel="401k, IRA, Roth (live prices)" />
+              <CategoryRow label="Real estate" total={sumItems(data.realEstate)} items={data.realEstate} onClick={() => setDrilledInto('realEstate')} sublabel="home, rental, vacation…" />
+              <CategoryRow label="Vehicles" total={sumItems(data.vehicles)} items={data.vehicles} onClick={() => setDrilledInto('vehicles')} sublabel="cars, trucks, boats…" />
+              <CategoryRow label="Other assets" total={sumItems(data.otherAssets)} items={data.otherAssets} onClick={() => setDrilledInto('otherAssets')} sublabel="collectibles, business equity…" />
+              <div className="text-[11px] uppercase tracking-widest text-white mt-5 mb-2">Liabilities</div>
+              <CategoryRow label="Credit cards" total={sumItems(data.creditCards)} items={data.creditCards} onClick={() => setDrilledInto('creditCards')} sublabel="each card balance" />
+              <CategoryRow label="Mortgage" total={sumItems(data.mortgage)} items={data.mortgage} onClick={() => setDrilledInto('mortgage')} sublabel="home loans" />
+              <CategoryRow label="Auto loans" total={sumItems(data.autoLoans)} items={data.autoLoans} onClick={() => setDrilledInto('autoLoans')} sublabel="car loans, leases" />
+              <CategoryRow label="Student loans" total={sumItems(data.studentLoans)} items={data.studentLoans} onClick={() => setDrilledInto('studentLoans')} sublabel="federal, private" />
+              <CategoryRow label="Other debts" total={sumItems(data.otherDebts)} items={data.otherDebts} onClick={() => setDrilledInto('otherDebts')} sublabel="personal loans, medical…" />
+            </div>
+            <div>
+              <div className="sticky top-[100px]">
+                <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4">
+                  <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">Net Worth Summary</div>
+                  <div className="flex justify-between text-[13px] text-white mb-1.5">
+                    <span>Total assets</span><span className="tabular-nums">{fmt$exact(r.totalAssets)}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px] text-white mb-2">
+                    <span>− Total liabilities</span><span className="tabular-nums">{fmt$exact(r.totalLiabilities)}</span>
+                  </div>
+                  <div className="flex justify-between text-[14px] font-semibold pt-2 border-t border-[#1E3D38]">
+                    <span className="font-semibold text-white">Net worth</span>
+                    <span className={`tabular-nums ${r.netWorth >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{fmt$exact(r.netWorth)}</span>
+                  </div>
+                  {r.totalAssets > 0 && (
+                    <div className="mt-4 pt-3 border-t border-[#1E3D38]">
+                      <div className="flex justify-between text-[12px] text-white/70 mb-1.5">
+                        <span>Debt-to-asset ratio</span>
+                        <span className={`tabular-nums font-semibold ${r.debtToAsset > 0.5 ? 'text-red-400' : 'text-white'}`}>{fmtPct(r.debtToAsset)}</span>
+                      </div>
+                      <div className="flex justify-between text-[12px] text-white/70">
+                        <span>Liquid cash %</span>
+                        <span className="tabular-nums">{fmtPct(r.liquidPct)}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-4 text-white">
+                  <div className="text-[11px] uppercase tracking-widest text-emerald-100 font-medium mb-3">🎯 Net Worth Goal</div>
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <div>
+                      <div className="text-[11px] text-emerald-100 mb-1">Target amount</div>
+                      <div className="flex items-center bg-white/40 rounded-xl px-3 py-2.5 border border-white/50">
+                        <span className="text-white/60 text-[14px] mr-1">$</span>
+                        <input
+                          type="text" inputMode="decimal"
+                          value={withCommas(goalAmount)}
+                          onChange={e => setGoalAmount(cleanNumeric(e.target.value))}
+                          placeholder="500,000"
+                          className="flex-1 bg-transparent outline-none text-[15px] font-bold text-white placeholder:text-white/40/50 tabular-nums min-w-0"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-emerald-100 mb-1">By year</div>
+                      <div className="flex items-center bg-white/40 rounded-xl px-3 py-2.5 border border-white/50">
+                        <input
+                          type="text" inputMode="numeric"
+                          value={goalYear}
+                          onChange={e => setGoalYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                          placeholder="2035"
+                          className="flex-1 bg-transparent outline-none text-[15px] font-bold text-white placeholder:text-white/40/50 tabular-nums min-w-0"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  {goalAmt > 0 && (
+                    <>
+                      <div className="bg-black/15 rounded-full h-2 mb-2">
+                        <div className="bg-black rounded-full h-2 transition-all" style={{ width: `${pctDone}%` }} />
+                      </div>
+                      <div className="flex justify-between text-[12px] text-emerald-100 mb-3">
+                        <span>{pctDone.toFixed(1)}% of goal</span>
+                        <span>{fmt$exact(gap)} to go</span>
+                      </div>
+                      {yearsLeft > 0 && gap > 0 && (
+                        <div className="bg-white/40 rounded-xl px-4 py-3 text-center">
+                          <div className="text-[11px] text-emerald-100 mb-0.5">Net worth increase needed per year</div>
+                          <div className="text-[22px] font-bold tabular-nums text-white">{fmt$exact(gap / yearsLeft)}</div>
+                          <div className="text-[11px] text-emerald-100 mt-0.5">to reach {fmt$exact(goalAmt)} by {goalYr}</div>
+                        </div>
+                      )}
+                      {gap === 0 && (
+                        <div className="bg-white/40 rounded-xl px-4 py-2.5 text-center">
+                          <span className="text-[14px] font-bold">✓ Goal reached!</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ---------- Freedom intake ----------
+
+    const FreedomIntake = ({ data, setData, onDone }) => {
+      const result = calcFreedom(data);
+      return (
+        <div className="px-6 pb-8">
+          <div className="sticky top-0 z-10 bg-[#3D7068] pt-6 pb-4 -mx-6 px-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Your freedom number</h2>
+            <p className="text-white/60 text-[15px]">How much you need invested to live off your portfolio.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-6 pt-4">
+            <div>
+              <Field label="Current age"                                            value={data.currentAge}       onChange={v => setData({...data, currentAge: v})}       prefix="" suffix="yrs" />
+              <Field label="Target retirement age"                                  value={data.retireAge}        onChange={v => setData({...data, retireAge: v})}        prefix="" suffix="yrs" />
+              <Field label="Death age"                                              value={data.deathAge}         onChange={v => setData({...data, deathAge: v})}         prefix="" suffix="yrs" />
+              <Field label="Current investments"                                    value={data.currentSavings}   onChange={v => setData({...data, currentSavings: v})}   />
+              <Field label="Annual income in retirement (today's dollars)"          value={data.annualWithdrawal} onChange={v => setData({...data, annualWithdrawal: v})} suffix="/yr" />
+              <Field label="Expected annual return"                                 value={data.returnRate}       onChange={v => setData({...data, returnRate: v})}       prefix="" suffix="%" />
+              <Field label="Expected inflation"                                     value={data.inflation}        onChange={v => setData({...data, inflation: v})}        prefix="" suffix="%" />
+              <Field label="Contribution growth rate (annual raises)"               value={data.contribGrowth}    onChange={v => setData({...data, contribGrowth: v})}    prefix="" suffix="%" />
+              <p className="text-[12px] text-white/60 mt-4 mb-3 leading-relaxed text-center">
+                Retirement income grows with inflation each year.
+              </p>
+              <button onClick={onDone} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full transition-colors">
+                See full analysis
+              </button>
+            </div>
+            <div>
+              {result ? (
+                <div className="sticky top-[100px]">
+                  <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 mb-4 text-white">
+                    <div className="text-[12px] uppercase tracking-widest text-emerald-100 font-medium mb-2">
+                      {result.onTrack ? "You're On Track" : "Monthly Investment Needed"}
+                    </div>
+                    <div className="text-[36px] font-bold tracking-tight tabular-nums leading-none">
+                      {result.onTrack ? fmt$(result.fvCurrent) : fmt$exact(result.monthlyPMT)}
+                    </div>
+                    <div className="text-[13px] text-emerald-100 mt-2">
+                      {result.onTrack
+                        ? `your current savings alone grow to this by age ${data.retireAge}`
+                        : `for year 1 · steps up ${(result.stepUpRate * 100).toFixed(1)}% each year`}
+                    </div>
+                  </div>
+                  <div className="bg-[#4A7E75] rounded-2xl p-4">
+                    <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">The Math</div>
+                    <div className="flex justify-between items-center py-3 border-b border-[#1E3D38]">
+                      <span className="text-[14px] text-white/70">Freedom Number</span>
+                      <span className="text-[15px] font-bold tabular-nums text-emerald-400">{fmt$(result.nestEgg)}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-[#1E3D38]">
+                      <span className="text-[14px] text-white/70">Years until retirement</span>
+                      <span className="text-[15px] font-bold tabular-nums text-white">{result.yearsToRetire} yrs</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-[#1E3D38]">
+                      <span className="text-[14px] text-white/70">Income at retirement</span>
+                      <span className="text-[15px] font-bold tabular-nums text-white">{fmt$(result.inflatedIncome)}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-[#1E3D38]">
+                      <span className="text-[14px] text-white/70">Savings will grow to</span>
+                      <span className="text-[15px] font-bold tabular-nums text-emerald-400">{fmt$(result.fvCurrent)}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3">
+                      <span className="text-[14px] text-white/70">Gap to fill</span>
+                      <span className="text-[15px] font-bold tabular-nums text-white">{fmt$(result.gap)}</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-[#4A7E75] rounded-2xl p-6 text-center text-white/50 text-[14px]">
+                  Fill in your numbers on the left to see your freedom calculation.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ---------- Debt intake ----------
+
+    const calcMonthlyPayment = (principal, annualRate, months) => {
+      if (!principal || !months) return 0;
+      if (!annualRate) return principal / months;
+      const i = annualRate / 100 / 12;
+      return principal * i / (1 - Math.pow(1 + i, -months));
+    };
+
+    const calcPayoffMonths = (balance, annualRate, monthlyPayment) => {
+      if (!balance || !monthlyPayment) return Infinity;
+      const i = annualRate / 100 / 12;
+      if (i === 0) return Math.ceil(balance / monthlyPayment);
+      if (monthlyPayment <= balance * i) return Infinity;
+      return Math.ceil(-Math.log(1 - (balance * i) / monthlyPayment) / Math.log(1 + i));
+    };
+
+    const loanSummary = (balance, annualRate, payment, months) => {
+      const totalPaid     = payment * months;
+      const totalInterest = totalPaid - balance;
+      return { totalPaid, totalInterest: Math.max(0, totalInterest) };
+    };
+
+    const fmtMo = (m) => {
+      if (!isFinite(m) || m <= 0) return '∞';
+      const y = Math.floor(m / 12), mo = m % 12;
+      if (y === 0) return `${mo}mo`;
+      if (mo === 0) return `${y}yr`;
+      return `${y}yr ${mo}mo`;
+    };
+
+    const SmallInput = ({ label, value, onChange, prefix, suffix, placeholder = '0' }) => (
+      <div>
+        <div className="text-[11px] text-white/55 mb-1">{label}</div>
+        <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38] focus-within:border-emerald-400">
+          {prefix && <span className="text-white/50 text-[13px] mr-1">{prefix}</span>}
+          <input
+            type="text" inputMode="decimal"
+            value={prefix === '$' ? withCommas(value) : value}
+            onChange={e => onChange(cleanNumeric(e.target.value))}
+            placeholder={placeholder}
+            className="flex-1 bg-transparent outline-none text-[14px] font-medium min-w-0 tabular-nums text-white"
+          />
+          {suffix && <span className="text-white/50 text-[13px] ml-1">{suffix}</span>}
+        </div>
+      </div>
+    );
+
+    const ResultChip = ({ label, value, accent }) => (
+      <div className="bg-[#3D7068] rounded-xl p-3 text-center shadow-sm border border-[#1E3D38] flex-1">
+        <div className="text-[10px] uppercase tracking-wider text-white/55 mb-1">{label}</div>
+        <div className={`text-[18px] font-bold tabular-nums ${accent || 'text-white'}`}>{value}</div>
+      </div>
+    );
+
+    const MortgageCard = ({ data, onChange }) => {
+      const principal    = +data.loanAmount || 0;
+      const months       = (+data.termYears || 0) * 12;
+      const pmt          = calcMonthlyPayment(principal, +data.rate, months);
+      const totalInterest = pmt * months - principal;
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[15px] font-bold text-white">🏠 Mortgage</span>
+            <button onClick={() => onChange(null)} className="text-white hover:text-red-400"><Trash2 size={15} /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <SmallInput label="Current balance"   value={data.loanAmount} onChange={v => onChange({...data, loanAmount: v})} prefix="$" />
+            <SmallInput label="Interest rate"     value={data.rate}       onChange={v => onChange({...data, rate: v})}       suffix="%" />
+            <SmallInput label="Years remaining"   value={data.termYears}  onChange={v => onChange({...data, termYears: v})}  suffix="yrs" />
+          </div>
+          {pmt > 0 && (
+            <div className="flex gap-2 mt-2">
+              <ResultChip label="Monthly payment" value={fmt$exact(pmt)}                         accent="text-emerald-400" />
+              <ResultChip label="Total interest"  value={fmt$exact(Math.max(0, totalInterest))} accent="text-red-400" />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const CreditCardCard = ({ data, onChange }) => {
+      const balance         = +data.balance || 0;
+      const apr             = +data.apr     || 0;
+      const monthlyInterest = balance * apr / 100 / 12;
+      const minPayment      = balance > 0 ? Math.max(25, monthlyInterest + 0.01 * balance) : 0;
+      const payment         = +data.payment || minPayment;
+      const months          = calcPayoffMonths(balance, apr, payment);
+      const { totalInterest } = loanSummary(balance, apr, payment, isFinite(months) ? months : 0);
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[15px] font-bold text-white">💳 Credit Card</span>
+            <button onClick={() => onChange(null)} className="text-white hover:text-red-400"><Trash2 size={15} /></button>
+          </div>
+          <input type="text" value={data.name || ''} onChange={e => onChange({...data, name: e.target.value})}
+            placeholder="Card name (e.g. Chase Sapphire)" className="w-full bg-transparent outline-none text-[13px] font-semibold text-white placeholder:text-white/40/40 mb-2" />
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <SmallInput label="Balance" value={data.balance} onChange={v => onChange({...data, balance: v})} prefix="$" />
+            <SmallInput label="APR"     value={data.apr}     onChange={v => onChange({...data, apr: v})}     suffix="%" />
+            <SmallInput
+              label={`Monthly payment${minPayment > 0 && !data.payment ? ' (min)' : ''}`}
+              value={data.payment}
+              onChange={v => onChange({...data, payment: v})}
+              prefix="$"
+              placeholder={minPayment > 0 ? Math.round(minPayment).toString() : '0'}
+            />
+          </div>
+          {payment > 0 && balance > 0 && (
+            <div className="flex gap-2 mt-2">
+              <ResultChip label="Payoff time"    value={fmtMo(months)}                                       accent={isFinite(months) ? 'text-emerald-400' : 'text-red-400'} />
+              <ResultChip label="Total interest" value={isFinite(months) ? fmt$exact(totalInterest) : '∞'}  accent="text-red-400" />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const StudentLoanCard = ({ data, onChange }) => {
+      const balance  = +data.balance  || 0;
+      const months   = (+data.termYears || 10) * 12;
+      const pmt      = calcMonthlyPayment(balance, +data.rate, months);
+      const totalInterest = pmt * months - balance;
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[15px] font-bold text-white">🎓 Student Loan</span>
+            <button onClick={() => onChange(null)} className="text-white hover:text-red-400"><Trash2 size={15} /></button>
+          </div>
+          <input type="text" value={data.name || ''} onChange={e => onChange({...data, name: e.target.value})}
+            placeholder="Loan name (e.g. Federal Direct)" className="w-full bg-transparent outline-none text-[13px] font-semibold text-white placeholder:text-white/40/40 mb-2" />
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <SmallInput label="Balance"          value={data.balance}   onChange={v => onChange({...data, balance: v})}   prefix="$" />
+            <SmallInput label="Interest rate"    value={data.rate}      onChange={v => onChange({...data, rate: v})}      suffix="%" />
+            <SmallInput label="Repayment term"   value={data.termYears} onChange={v => onChange({...data, termYears: v})} suffix="yrs" placeholder="10" />
+          </div>
+          {pmt > 0 && (
+            <div className="flex gap-2 mt-2">
+              <ResultChip label="Monthly payment" value={fmt$exact(pmt)}                          accent="text-emerald-400" />
+              <ResultChip label="Total interest"  value={fmt$exact(Math.max(0, totalInterest))}  accent="text-red-400" />
+              <ResultChip label="Payoff time"     value={fmtMo(months)} />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const AutoLoanCard = ({ data, onChange }) => {
+      const principal     = +data.loanAmount || 0;
+      const months        = +data.termMonths || 0;
+      const pmt           = calcMonthlyPayment(principal, +data.rate, months);
+      const totalInterest = months > 0 && pmt > 0 ? pmt * months - principal : 0;
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[15px] font-bold text-white">🚗 Auto Loan</span>
+            <button onClick={() => onChange(null)} className="text-white hover:text-red-400"><Trash2 size={15} /></button>
+          </div>
+          <input type="text" value={data.name || ''} onChange={e => onChange({...data, name: e.target.value})}
+            placeholder="Vehicle (e.g. Honda Civic)" className="w-full bg-transparent outline-none text-[13px] font-semibold text-white placeholder:text-white/40/40 mb-2" />
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <SmallInput label="Current balance"    value={data.loanAmount}  onChange={v => onChange({...data, loanAmount: v})}  prefix="$" />
+            <SmallInput label="Interest rate"      value={data.rate}        onChange={v => onChange({...data, rate: v})}        suffix="%" />
+            <SmallInput label="Months remaining"   value={data.termMonths}  onChange={v => onChange({...data, termMonths: v})}  suffix="mo" placeholder="e.g. 38" />
+          </div>
+          {pmt > 0 && (
+            <div className="flex gap-2 mt-2">
+              <ResultChip label="Monthly payment" value={fmt$exact(pmt)}                         accent="text-emerald-400" />
+              <ResultChip label="Total interest"  value={fmt$exact(Math.max(0, totalInterest))} accent="text-red-400" />
+              <ResultChip label="Payoff"          value={fmtMo(months)} />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const PersonalLoanCard = ({ data, onChange }) => {
+      const balance       = +data.balance    || 0;
+      const months        = +data.termMonths || 0;
+      const pmt           = calcMonthlyPayment(balance, +data.rate, months);
+      const totalInterest = months > 0 && pmt > 0 ? pmt * months - balance : 0;
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[15px] font-bold text-white">💰 Personal Loan</span>
+            <button onClick={() => onChange(null)} className="text-white hover:text-red-400"><Trash2 size={15} /></button>
+          </div>
+          <input type="text" value={data.name || ''} onChange={e => onChange({...data, name: e.target.value})}
+            placeholder="Loan name" className="w-full bg-transparent outline-none text-[13px] font-semibold text-white placeholder:text-white/40/40 mb-2" />
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <SmallInput label="Current balance"   value={data.balance}    onChange={v => onChange({...data, balance: v})}    prefix="$" />
+            <SmallInput label="Interest rate"     value={data.rate}       onChange={v => onChange({...data, rate: v})}       suffix="%" />
+            <SmallInput label="Months remaining"  value={data.termMonths} onChange={v => onChange({...data, termMonths: v})} suffix="mo" placeholder="e.g. 30" />
+          </div>
+          {pmt > 0 && (
+            <div className="flex gap-2 mt-2">
+              <ResultChip label="Monthly payment" value={fmt$exact(pmt)}                         accent="text-emerald-400" />
+              <ResultChip label="Total interest"  value={fmt$exact(Math.max(0, totalInterest))} accent="text-red-400" />
+              <ResultChip label="Payoff"          value={fmtMo(months)} />
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const loansToDebts = (loans) => loans.map(l => {
+      if (l.type === 'mortgage') {
+        const principal = +l.loanAmount || 0;
+        const months    = (+l.termYears || 30) * 12;
+        const pmt       = calcMonthlyPayment(principal, +l.rate, months);
+        return { name: 'Mortgage', balance: principal, apr: +l.rate || 0, payment: pmt, minPayment: pmt, extra: 0 };
+      }
+      if (l.type === 'creditcard') return { name: l.name || 'Credit Card',    balance: +l.balance || 0, apr: +l.apr  || 0, payment: +l.payment || 0,                              minPayment: +l.payment || 0, extra: 0 };
+      if (l.type === 'student')    { const m = (+l.termYears||10)*12; const p = calcMonthlyPayment(+l.balance||0, +l.rate, m); return { name: l.name||'Student Loan',  balance: +l.balance||0, apr: +l.rate||0, payment: p, minPayment: p, extra: 0 }; }
+      if (l.type === 'auto')       { const principal = +l.loanAmount||0; const m = +l.termMonths||0; const p = calcMonthlyPayment(principal, +l.rate, m); return { name: l.name||'Auto Loan',    balance: principal,    apr: +l.rate||0, payment: p, minPayment: p, extra: 0 }; }
+      if (l.type === 'personal')   { const m = +l.termMonths||0; const p = calcMonthlyPayment(+l.balance||0, +l.rate, m);                                   return { name: l.name||'Personal Loan', balance: +l.balance||0, apr: +l.rate||0, payment: p, minPayment: p, extra: 0 }; }
+      return null;
+    }).filter(Boolean);
+
+    const LOAN_TYPES = [
+      { type: 'mortgage',   label: '🏠 Mortgage' },
+      { type: 'creditcard', label: '💳 Credit Card' },
+      { type: 'student',    label: '🎓 Student Loan' },
+      { type: 'auto',       label: '🚗 Auto Loan' },
+      { type: 'personal',   label: '💰 Personal Loan' },
+    ];
+
+    const DebtIntake = ({ loans, setLoans, onDone }) => {
+      const [showAddMenu, setShowAddMenu] = useState(false);
+
+      const addLoan    = (type) => { setLoans([...loans, { type, id: Date.now() }]); setShowAddMenu(false); };
+      const updateLoan = (id, data) => {
+        if (data === null) { setLoans(loans.filter(l => l.id !== id)); return; }
+        setLoans(loans.map(l => l.id === id ? { ...l, ...data } : l));
+      };
+
+      const debtList      = loansToDebts(loans);
+      const debtCalc      = calcDebt(debtList);
+
+      return (
+        <div className="px-6 pb-8">
+          <div className="sticky top-0 z-10 bg-[#3D7068] pt-6 pb-4 -mx-6 px-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Your debts</h2>
+            <p className="text-white/60 text-[15px]">Add each loan type. Results update instantly.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-6 pt-4">
+            <div>
+              {loans.length === 0 && <div className="text-center text-white/50 text-[14px] py-8">No loans added yet.</div>}
+              {loans.map(l => {
+                const props = { data: l, onChange: (d) => updateLoan(l.id, d) };
+                if (l.type === 'mortgage')   return <MortgageCard    key={l.id} {...props} />;
+                if (l.type === 'creditcard') return <CreditCardCard  key={l.id} {...props} />;
+                if (l.type === 'student')    return <StudentLoanCard key={l.id} {...props} />;
+                if (l.type === 'auto')       return <AutoLoanCard    key={l.id} {...props} />;
+                if (l.type === 'personal')   return <PersonalLoanCard key={l.id} {...props} />;
+                return null;
+              })}
+              {showAddMenu ? (
+                <div className="bg-[#4A7E75] rounded-2xl border border-neutral-700 mb-4 overflow-hidden shadow-lg">
+                  {LOAN_TYPES.map(lt => (
+                    <button key={lt.type} onClick={() => addLoan(lt.type)}
+                      className="w-full text-left px-5 py-3.5 text-[15px] font-medium hover:bg-[#4A7E75] border-b border-[#1E3D38] last:border-0 transition-colors">
+                      {lt.label}
+                    </button>
+                  ))}
+                  <button onClick={() => setShowAddMenu(false)}
+                    className="w-full text-center px-5 py-3 text-[13px] text-white hover:bg-[#4A7E75]">Cancel</button>
+                </div>
+              ) : (
+                <button onClick={() => setShowAddMenu(true)}
+                  className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mb-4 flex items-center justify-center gap-2 transition-colors">
+                  <Plus size={16} /> Add loan
+                </button>
+              )}
+            </div>
+            <div>
+              {loans.length > 0 ? (
+                <div className="sticky top-[100px]">
+                  <div className="bg-[#4A7E75] rounded-2xl p-4 mb-4">
+                    <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">Debt Summary</div>
+                    <div className="flex justify-between text-[13px] text-white mb-1.5">
+                      <span>Total balance</span><span className="tabular-nums font-semibold">{fmt$exact(debtCalc.totalDebt)}</span>
+                    </div>
+                    <div className="flex justify-between text-[13px] text-white mb-1.5">
+                      <span>Monthly payments</span><span className="tabular-nums font-semibold text-emerald-400">{fmt$exact(debtCalc.totalPayment)}</span>
+                    </div>
+                    <div className="flex justify-between text-[13px] text-white mb-1.5">
+                      <span>Total interest</span><span className="tabular-nums font-semibold text-red-400">{isFinite(debtCalc.totalInterest) ? fmt$exact(debtCalc.totalInterest) : '∞'}</span>
+                    </div>
+                    <div className="flex justify-between text-[13px] text-white pt-2 border-t border-[#1E3D38]">
+                      <span>Avg APR</span><span className="tabular-nums font-semibold">{debtCalc.wAvgApr.toFixed(1)}%</span>
+                    </div>
+                  </div>
+                  <button onClick={onDone} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full transition-colors">
+                    See full payoff plan
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-[#4A7E75] rounded-2xl p-6 text-center text-white/50 text-[14px]">
+                  Add loans on the left to see your debt summary.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ---------- result screens ----------
+
+    const ResultRow = ({ label, value, accent }) => (
+      <div className="flex justify-between items-center py-3.5 border-b border-[#1E3D38] last:border-0">
+        <span className="text-[15px] text-white/70">{label}</span>
+        <span className={`text-[16px] font-bold tabular-nums ${accent || 'text-white'}`}>{value}</span>
+      </div>
+    );
+
+    const BigNumber = ({ label, value, sublabel, subAccent }) => (
+      <div className="px-6 pt-6 pb-4">
+        <div className="text-[13px] uppercase tracking-widest text-white font-medium">{label}</div>
+        <div className="text-[44px] font-bold tracking-tight text-white mt-1 leading-none tabular-nums">{value}</div>
+        {sublabel && <div className={`text-[15px] font-semibold mt-2 ${subAccent || 'text-emerald-1000'}`}>{sublabel}</div>}
+      </div>
+    );
+
+    const EmptyState = ({ message, onEdit }) => (
+      <div className="px-6 py-12 text-center">
+        <div className="text-white/55 text-[14px] mb-4">{message}</div>
+        <button onClick={onEdit} className="text-emerald-400 font-medium py-3 inline-flex items-center justify-center gap-2">
+          <Edit3 size={15} /> Open form
+        </button>
+      </div>
+    );
+
+    const BudgetResult = ({ data, onEdit, monthlyDividends = 0 }) => {
+      const r        = calcBudget(data, monthlyDividends);
+      const positive = r.netCashFlow >= 0;
+      return (
+        <>
+          <BigNumber
+            label="Discretionary"
+            value={fmt$exact(r.netCashFlow)}
+            sublabel={`${positive ? '▲' : '▼'} ${fmt$exact(Math.abs(r.netCashFlow))} ${positive ? 'left to spend or save' : 'shortfall each month'}`}
+            subAccent={positive ? 'text-emerald-1000' : 'text-red-400'}
+          />
+          <div className="px-6">
+            <div className="bg-[#4A7E75] rounded-2xl p-5 mt-3">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">The Breakdown</div>
+              <ResultRow label="Income"              value={fmt$exact(r.income)}    accent="text-emerald-400" />
+              {monthlyDividends > 0 && (
+                <div className="flex justify-between text-[12px] text-emerald-400/70 pb-2 pl-4">
+                  <span>↳ dividends</span><span className="tabular-nums">{fmt$exact(monthlyDividends)}</span>
+                </div>
+              )}
+              <ResultRow label="Expenses"            value={fmt$exact(r.expenses)} />
+              <ResultRow label="Savings & investing" value={fmt$exact(r.savings)} />
+              <ResultRow label="Savings rate"        value={fmtPct(r.savingsRate)} accent={r.savingsRate >= 0.2 ? 'text-emerald-400' : 'text-white'} />
+              <ResultRow label="Expense rate"        value={fmtPct(r.expenseRate)} />
+            </div>
+            <div className="bg-emerald-900/30 rounded-2xl p-5 mt-4">
+              <div className="text-[13px] text-white/70 leading-relaxed">
+                {r.savingsRate >= 0.2 ? "Excellent. You're saving above the 20% benchmark." :
+                 r.savingsRate >= 0.1 ? "Decent foundation. Aim for 20%+ to accelerate freedom." :
+                 positive ? "You have surplus — direct more to savings if you can." :
+                 "You're spending more than you earn. Trim expenses or grow income."}
+              </div>
+            </div>
+            <button onClick={onEdit} className="w-full mt-5 text-emerald-400 font-medium py-3 flex items-center justify-center gap-2">
+              <Edit3 size={15} /> Edit numbers
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    const NetWorthResult = ({ data, onEdit }) => {
+      const r        = calcNetWorth(data);
+      const positive = r.netWorth >= 0;
+      return (
+        <>
+          <BigNumber
+            label="Net Worth"
+            value={fmt$exact(r.netWorth)}
+            sublabel={`${fmt$exact(r.totalAssets)} assets · ${fmt$exact(r.totalLiabilities)} owed`}
+            subAccent="text-white"
+          />
+          <div className="px-6">
+            <div className="bg-[#4A7E75] rounded-2xl p-5 mt-3">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">Health Check</div>
+              <ResultRow label="Total assets"        value={fmt$exact(r.totalAssets)}    accent="text-emerald-400" />
+              <ResultRow label="Total liabilities"   value={fmt$exact(r.totalLiabilities)} />
+              <ResultRow label="Debt-to-asset ratio" value={r.totalAssets > 0 ? fmtPct(r.debtToAsset) : '—'} accent={r.debtToAsset > 0.5 ? 'text-red-400' : 'text-white'} />
+              <ResultRow label="Liquid cash %"       value={r.totalAssets > 0 ? fmtPct(r.liquidPct) : '—'} />
+            </div>
+            <div className="bg-emerald-900/30 rounded-2xl p-5 mt-4">
+              <div className="text-[13px] text-white/70 leading-relaxed">
+                {!positive ? "Negative net worth — focus on debt payoff before investing." :
+                 r.debtToAsset < 0.3 ? "Strong balance sheet. Your assets dominate your debts." :
+                 r.debtToAsset < 0.5 ? "Healthy territory. Keep building assets." :
+                 "Debt-heavy. Consider accelerating payoff."}
+              </div>
+            </div>
+            <button onClick={onEdit} className="w-full mt-5 text-emerald-400 font-medium py-3 flex items-center justify-center gap-2">
+              <Edit3 size={15} /> Edit numbers
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    const FreedomResult = ({ data, onEdit }) => {
+      const r = calcFreedom(data);
+      if (!r) return <EmptyState message="Fill in your numbers to see your freedom number." onEdit={onEdit} />;
+      return (
+        <>
+          <BigNumber
+            label="Freedom Number"
+            value={fmt$(r.nestEgg)}
+            sublabel={`needed at age ${data.retireAge} · ${r.yearsToRetire} years away`}
+            subAccent="text-white"
+          />
+          <div className="px-6">
+            <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 mt-3 text-white">
+              <div className="text-[12px] uppercase tracking-widest text-emerald-100 mb-2 font-medium">
+                {r.onTrack ? "You're On Track" : "Monthly Investment Needed"}
+              </div>
+              <div className="text-[36px] font-bold tracking-tight tabular-nums leading-none text-white">
+                {r.onTrack ? fmt$(r.fvCurrent) : fmt$exact(r.monthlyPMT)}
+              </div>
+              <div className="text-[13px] text-emerald-100 mt-2">
+                {r.onTrack
+                  ? `your current savings alone grow to this by ${data.retireAge}`
+                  : `for year 1 · steps up ${(r.stepUpRate * 100).toFixed(1)}% each year`}
+              </div>
+            </div>
+            <div className="bg-[#4A7E75] rounded-2xl p-5 mt-4">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">The Math</div>
+              <ResultRow label="Years until retirement"          value={`${r.yearsToRetire} yrs`} />
+              <ResultRow label="First-year income at retirement" value={fmt$(r.inflatedIncome)} />
+              <ResultRow label="Your savings will grow to"       value={fmt$(r.fvCurrent)}    accent="text-emerald-400" />
+              <ResultRow label="Gap to fill with contributions"  value={fmt$(r.gap)} />
+            </div>
+            <button onClick={onEdit} className="w-full mt-5 text-emerald-400 font-medium py-3 flex items-center justify-center gap-2">
+              <Edit3 size={15} /> Edit assumptions
+            </button>
+          </div>
+        </>
+      );
+    };
+
+    // Hooks moved before early return to satisfy React's rules
+    const DebtResult = ({ debts, onEdit }) => {
+      const r           = calcDebt(debts);
+      const currentYear = new Date().getFullYear();
+      const [goalYear, setGoalYear] = useState('');
+
+      const goalCalc = useMemo(() => {
+        const yr = parseInt(goalYear);
+        if (!yr || yr <= currentYear || yr > currentYear + 50) return null;
+        const monthsAvailable = (yr - currentYear) * 12;
+        const required = debts.filter(d => +d.balance > 0).map(d => {
+          const bal = +d.balance;
+          const i   = (+d.apr || 0) / 100 / 12;
+          const pmt = i === 0 ? bal / monthsAvailable : bal * i / (1 - Math.pow(1 + i, -monthsAvailable));
+          return { ...d, requiredPmt: pmt };
+        });
+        const totalRequired    = required.reduce((s, d) => s + d.requiredPmt, 0);
+        const totalCurrent     = required.reduce((s, d) => s + (+d.payment || 0), 0);
+        const extraNeeded      = Math.max(0, totalRequired - totalCurrent);
+        const totalInterestGoal = required.reduce((s, d) => s + Math.max(0, d.requiredPmt * monthsAvailable - +d.balance), 0);
+        const interestSaved    = Math.max(0, r.totalInterest - totalInterestGoal);
+        return { totalRequired, extraNeeded, totalInterestGoal, interestSaved, monthsAvailable, yr };
+      }, [goalYear, debts, r.totalInterest]);
+
+      if (r.totalDebt === 0) return <EmptyState message="Fill in your debts to see your payoff plan." onEdit={onEdit} />;
+
+      const fmtMonths = (m) => {
+        if (!isFinite(m) || m === 0) return '∞';
+        const y = Math.floor(m / 12), mo = m % 12;
+        if (y === 0) return `${mo}mo`;
+        if (mo === 0) return `${y}yr`;
+        return `${y}yr ${mo}mo`;
+      };
+
+      return (
+        <div className="px-6 pb-8">
+          <div className="grid grid-cols-2 gap-3 mb-5 mt-2">
+            <div className="bg-[#4A7E75] rounded-2xl p-4 text-center">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-1">Total debt</div>
+              <div className="text-[22px] font-bold tabular-nums text-white">{fmt$exact(r.totalDebt)}</div>
+            </div>
+            <div className="bg-[#4A7E75] rounded-2xl p-4 text-center">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-1">Total interest</div>
+              <div className="text-[22px] font-bold tabular-nums text-red-400">{fmt$exact(r.totalInterest)}</div>
+            </div>
+            <div className="bg-[#4A7E75] rounded-2xl p-4 text-center">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-1">Monthly payment</div>
+              <div className="text-[22px] font-bold tabular-nums text-white">{fmt$exact(r.totalPayment)}</div>
+            </div>
+            <div className="bg-[#4A7E75] rounded-2xl p-4 text-center">
+              <div className="text-[11px] uppercase tracking-widest text-white/55 mb-1">Avg APR</div>
+              <div className="text-[22px] font-bold tabular-nums text-white">{r.wAvgApr.toFixed(1)}%</div>
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-5 mb-5 text-white">
+            <div className="text-[12px] uppercase tracking-widest text-emerald-100 font-medium mb-3">🎯 Debt-Free Goal</div>
+            <div className="text-[14px] text-emerald-100 mb-3">I want to be debt-free by:</div>
+            <div className="flex items-center gap-3">
+              <div className="flex-1 flex items-center bg-white/40 rounded-xl px-4 py-3 border border-white/30">
+                <input
+                  type="text" inputMode="numeric"
+                  value={goalYear}
+                  onChange={e => setGoalYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="e.g. 2030"
+                  className="flex-1 bg-transparent outline-none text-[16px] font-semibold text-white placeholder:text-white/40/40 tabular-nums"
+                />
+              </div>
+            </div>
+            {goalCalc && (
+              <div className="mt-4 pt-4 border-t border-white/15">
+                <div className="text-[13px] text-emerald-100 mb-3">
+                  To be debt-free by <span className="font-bold text-white">{goalCalc.yr}</span> ({goalCalc.monthsAvailable} months):
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white/40 rounded-xl p-3 text-center">
+                    <div className="text-[11px] text-emerald-100 mb-1">Required monthly</div>
+                    <div className="text-[22px] font-bold tabular-nums text-white">{fmt$exact(goalCalc.totalRequired)}</div>
+                  </div>
+                  <div className="bg-white/40 rounded-xl p-3 text-center">
+                    <div className="text-[11px] text-emerald-100 mb-1">Extra needed</div>
+                    <div className="text-[22px] font-bold tabular-nums text-white">
+                      {goalCalc.extraNeeded === 0 ? '✓ On track' : `+${fmt$exact(goalCalc.extraNeeded)}`}
+                    </div>
+                  </div>
+                </div>
+                {goalCalc.interestSaved > 0 && (
+                  <div className="mt-3 bg-white/40 rounded-xl px-4 py-2.5 text-center">
+                    <span className="text-[13px] text-white font-bold">
+                      💸 You'd save {fmt$exact(goalCalc.interestSaved)} in interest vs current pace
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="text-[11px] uppercase tracking-widest text-white/55 mb-3">Per debt breakdown</div>
+          {r.projections.map((p, i) => (
+            <div key={i} className="bg-[#4A7E75] rounded-2xl p-5 mb-4 border border-[#1E3D38]">
+              <div className="text-[16px] font-bold text-white mb-3">{p.name || `Debt ${i + 1}`}</div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div className="bg-[#3D7068] rounded-xl p-3 text-center shadow-sm border border-[#1E3D38]">
+                  <div className="text-[11px] text-white/60 font-medium mb-1">Monthly payment</div>
+                  <div className="text-[11px] text-white/50 mb-0.5">$</div>
+                  <div className="text-[26px] font-bold tabular-nums leading-none text-white">{Math.round(+p.payment).toLocaleString()}</div>
+                </div>
+                <div className="bg-[#3D7068] rounded-xl p-3 text-center shadow-sm border border-[#1E3D38]">
+                  <div className="text-[11px] text-white/60 font-medium mb-1">Months to payoff</div>
+                  <div className="text-[11px] text-white/50 mb-0.5">&nbsp;</div>
+                  <div className="text-[26px] font-bold tabular-nums leading-none text-white">{isFinite(p.months) ? p.months : '∞'}</div>
+                </div>
+              </div>
+              <div className="border-t border-[#1E3D38] my-3" />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="text-center">
+                  <div className="text-[11px] text-white/50 mb-0.5">Principal paid</div>
+                  <div className="text-[15px] font-bold tabular-nums text-white">{fmt$exact(+p.balance)}</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-[11px] text-white/50 mb-0.5">Interest paid</div>
+                  <div className="text-[15px] font-bold tabular-nums text-red-400">
+                    {isFinite(p.totalInterest) ? fmt$exact(p.totalInterest) : '∞'}
+                  </div>
+                </div>
+              </div>
+              {isFinite(p.months) && p.months > 0 && (
+                <div className="mt-3 bg-emerald-900/30 rounded-xl px-4 py-2 text-center">
+                  <span className="text-[13px] text-emerald-300 font-medium">Debt-free in {fmtMonths(p.months)}</span>
+                </div>
+              )}
+              {(!isFinite(p.months) || p.months === 0) && (
+                <div className="mt-3 bg-red-900/30 rounded-xl px-4 py-2 text-center">
+                  <span className="text-[13px] text-red-400 font-medium">Payment too low to pay off</span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          <button onClick={onEdit} className="w-full mt-2 text-emerald-400 font-medium py-3 flex items-center justify-center gap-2">
+            <Edit3 size={15} /> Edit debts
+          </button>
+        </div>
+      );
+    };
+
+    // ---------- localStorage helpers ----------
+
+    const LS = {
+      load: (key, fallback) => {
+        try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : fallback; } catch { return fallback; }
+      },
+      save: (key, value) => {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      },
+    };
+
+    // ---------- main App ----------
+
+    const INITIAL_BUDGET   = { income: [], housing: [], transportation: [], food: [], health: [], personal: [], debt: [], other: [], savings: [] };
+    const INITIAL_NETWORTH = { cash: [], investments: [], retirement: [], retirement401k: [], retirementRoth: [], retirementIRA: [], retirementOther: [], realEstate: [], vehicles: [], otherAssets: [], creditCards: [], mortgage: [], autoLoans: [], studentLoans: [], otherDebts: [] };
+    const RETIREMENT_ACCOUNTS = [
+      { key: 'retirement401k', label: '401(k)',           sublabel: 'employer-sponsored plan'     },
+      { key: 'retirementRoth', label: 'Roth IRA',         sublabel: 'tax-free growth account'     },
+      { key: 'retirementIRA',  label: 'Traditional IRA',  sublabel: 'pre-tax retirement account'  },
+      { key: 'retirementOther',label: 'Other',            sublabel: '403(b), 457, HSA, pension…'  },
+    ];
+    const sumAllRetirement = (d) =>
+      sumHoldings(d.retirement || []) +
+      RETIREMENT_ACCOUNTS.reduce((s, a) => s + sumHoldings(d[a.key] || []), 0);
+    const INITIAL_FREEDOM  = { currentAge: '', retireAge: '', deathAge: '', returnRate: '10', annualWithdrawal: '', inflation: '3', contribGrowth: '', currentSavings: '' };
+
+    function App() {
+      const [tab, setTab]           = useState(() => LS.load('finapp_tab', 'budget'));
+      const [completed, setCompleted] = useState(() => LS.load('finapp_completed', { budget: false, networth: false, freedom: false, debt: false }));
+      const [drilledInto, setDrilledInto] = useState({ budget: null, networth: null });
+      const scrollRef   = useRef(null);
+      const savedScroll = useRef({ budget: 0, networth: 0 });
+
+      const drillInto = (tabKey, category) => {
+        if (scrollRef.current) savedScroll.current[tabKey] = scrollRef.current.scrollTop;
+        setDrilledInto(prev => ({ ...prev, [tabKey]: category }));
+      };
+      const drillBack = (tabKey) => {
+        setDrilledInto(prev => ({ ...prev, [tabKey]: null }));
+        requestAnimationFrame(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = savedScroll.current[tabKey] || 0;
+        });
+      };
+
+      const [budget, setBudget]     = useState(() => LS.load('finapp_budget',   INITIAL_BUDGET));
+      const [networth, setNetworth] = useState(() => LS.load('finapp_networth', INITIAL_NETWORTH));
+      const [freedom, setFreedom]   = useState(() => LS.load('finapp_freedom',  INITIAL_FREEDOM));
+      const [loans, setLoans]       = useState(() => LS.load('finapp_loans',    []));
+
+      const monthlyDividends = useMemo(() => {
+        const retirementHoldings = RETIREMENT_ACCOUNTS.flatMap(a => networth[a.key] || []);
+        const allHoldings = [
+          ...(networth.investments || []),
+          ...(networth.retirement  || []),
+          ...retirementHoldings,
+        ];
+        return allHoldings.reduce((sum, h) => sum + ((+h.shares || 0) * (+h.dividendRate || 0) / 12), 0);
+      }, [networth.investments, networth.retirement, networth.retirement401k, networth.retirementRoth, networth.retirementIRA, networth.retirementOther]);
+
+      // Auto-refresh stock prices + dividend rates on mount
+      useEffect(() => {
+        const retKeys = ['retirement', ...RETIREMENT_ACCOUNTS.map(a => a.key)];
+        const holdings = [
+          ...(networth.investments || []).map((h, i) => ({ ...h, _cat: 'investments', _idx: i })),
+          ...retKeys.flatMap(k => (networth[k] || []).map((h, i) => ({ ...h, _cat: k, _idx: i }))),
+        ].filter(h => h.symbol);
+        if (holdings.length === 0) return;
+        const refresh = async () => {
+          const buckets = { investments: [...(networth.investments || [])] };
+          retKeys.forEach(k => { buckets[k] = [...(networth[k] || [])]; });
+          await Promise.all(holdings.map(async h => {
+            const data = await fetchStockData(h.symbol);
+            if (!data) return;
+            buckets[h._cat][h._idx] = { ...buckets[h._cat][h._idx], price: data.price || buckets[h._cat][h._idx].price, previousClose: data.previousClose, dividendRate: data.dividendRate || 0, exDividendDate: data.exDividendDate || null, dividendDate: data.dividendDate || null, fetchError: false };
+          }));
+          setNetworth(prev => ({ ...prev, ...buckets }));
+        };
+        refresh();
+      }, []);
+
+      // Persist all data state on every change
+      useEffect(() => {
+        LS.save('finapp_tab',       tab);
+        LS.save('finapp_completed', completed);
+        LS.save('finapp_budget',    budget);
+        LS.save('finapp_networth',  networth);
+        LS.save('finapp_freedom',   freedom);
+        LS.save('finapp_loans',     loans);
+      }, [tab, completed, budget, networth, freedom, loans]);
+
+      const tabs = [
+        { id: 'budget',   icon: Wallet,     label: 'Budget'    },
+        { id: 'networth', icon: TrendingUp, label: 'Net Worth' },
+        { id: 'freedom',  icon: Target,     label: 'Freedom'   },
+        { id: 'debt',     icon: CreditCard, label: 'Debt'      },
+      ];
+
+      const switchTab = (id) => {
+        setTab(id);
+        requestAnimationFrame(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; });
+      };
+
+      const headings = { budget: 'BUDGET', networth: 'NET WORTH', freedom: 'FREEDOM #', debt: 'DEBT' };
+
+      const resetTab = () => {
+        if (tab === 'budget')   { setBudget(INITIAL_BUDGET);   setCompleted(p => ({...p, budget: false}));   setDrilledInto(p => ({...p, budget: null})); }
+        if (tab === 'networth') { setNetworth(INITIAL_NETWORTH); setCompleted(p => ({...p, networth: false})); setDrilledInto(p => ({...p, networth: null})); }
+        if (tab === 'freedom')  { setFreedom(INITIAL_FREEDOM);  setCompleted(p => ({...p, freedom: false})); }
+        if (tab === 'debt')     { setLoans([]);                  setCompleted(p => ({...p, debt: false})); }
+        if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      };
+
+      const renderTab = () => {
+        if (tab === 'budget') {
+          return completed.budget
+            ? <BudgetResult data={budget} onEdit={() => setCompleted({...completed, budget: false})} monthlyDividends={monthlyDividends} />
+            : <BudgetIntake
+                data={budget} setData={setBudget}
+                drilledInto={drilledInto.budget}
+                setDrilledInto={(v) => v ? drillInto('budget', v) : drillBack('budget')}
+                monthlyDividends={monthlyDividends}
+              />;
+        }
+        if (tab === 'networth') {
+          return completed.networth
+            ? <NetWorthResult data={networth} onEdit={() => setCompleted({...completed, networth: false})} />
+            : <NetWorthIntake
+                data={networth} setData={setNetworth}
+                drilledInto={drilledInto.networth}
+                setDrilledInto={(v) => v ? drillInto('networth', v) : drillBack('networth')}
+              />;
+        }
+        if (tab === 'freedom') {
+          return completed.freedom
+            ? <FreedomResult data={freedom} onEdit={() => setCompleted({...completed, freedom: false})} />
+            : <FreedomIntake data={freedom} setData={setFreedom} onDone={() => setCompleted({...completed, freedom: true})} />;
+        }
+        if (tab === 'debt') {
+          const debtList = loansToDebts(loans);
+          return completed.debt
+            ? <DebtResult debts={debtList} onEdit={() => setCompleted({...completed, debt: false})} />
+            : <DebtIntake loans={loans} setLoans={setLoans} onDone={() => setCompleted({...completed, debt: true})} />;
+        }
+      };
+
+      return (
+        <div className="h-screen bg-[#3D7068] flex flex-col font-sans"
+          style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif' }}>
+          {/* header */}
+          <div className="flex justify-between items-center px-6 pt-5 pb-3 border-b border-[#1E3D38] shrink-0">
+            <div className="text-[18px] font-bold text-white tracking-tight">Onecalc</div>
+            <div className="flex items-center gap-3">
+              <div className="text-[12px] font-bold tracking-[0.15em] text-white/60">{headings[tab]}</div>
+              {completed[tab] && (
+                <div className="flex items-center gap-1 text-emerald-400 text-[11px] font-bold">
+                  <Check size={12} strokeWidth={3} /> SAVED
+                </div>
+              )}
+            </div>
+          </div>
+          {/* content */}
+          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+            <div className="max-w-4xl mx-auto w-full">
+              {renderTab()}
+              <div className="px-6 pb-6 pt-2">
+                <button
+                  onClick={resetTab}
+                  className="w-full border border-white/15 text-white/50 hover:text-white hover:border-white/40 font-semibold py-3 rounded-full text-[13px] transition-colors"
+                >
+                  Reset All
+                </button>
+              </div>
+            </div>
+          </div>
+          {/* tab bar */}
+          <div className="border-t border-[#1E3D38] px-2 pt-2 pb-5 bg-[#3D7068] flex justify-around shrink-0">
+            {tabs.map(t => {
+              const Icon   = t.icon;
+              const active = tab === t.id;
+              return (
+                <button key={t.id} onClick={() => switchTab(t.id)} className="flex flex-col items-center gap-1 py-1.5 px-3 transition-all">
+                  <Icon size={22} strokeWidth={active ? 2.5 : 2} className={active ? 'text-emerald-400' : 'text-white/60'} />
+                  <span className={`text-[10px] font-semibold tracking-wide ${active ? 'text-emerald-400' : 'text-white/60'}`}>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+    }
+  </script>
+</body>
+</html>
