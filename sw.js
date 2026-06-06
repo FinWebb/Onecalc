@@ -1,4 +1,4 @@
-const CACHE = 'onecalc-v2';
+const CACHE = 'onecalc-v3';
 const PRECACHE = [
   '/Onecalc.html', '/manifest.json', '/icon.svg', '/icon-maskable.svg',
   '/assets/react.production.min.js', '/assets/react-dom.production.min.js',
