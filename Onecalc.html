@@ -102,10 +102,15 @@
       return { income, expenses, savings, netCashFlow, savingsRate, expenseRate };
     };
 
+    const holdingShares = (h) => h.lots
+      ? h.lots.reduce((s, l) => s + (+l.shares || 0), 0)
+      : (+h.shares || 0);
+    const holdingCost = (h) => h.lots
+      ? h.lots.reduce((s, l) => s + (+l.shares || 0) * (+l.costBasis || 0), 0)
+      : (+h.shares || 0) * (+h.costBasis || 0);
     const sumHoldings = (items) => (items || []).reduce((s, h) => {
-      const shares = +h.shares || 0;
-      const price  = +h.price  || 0;
-      return s + shares * price;
+      if (h._manual) return s + (+h.value || 0);
+      return s + holdingShares(h) * (+h.price || 0);
     }, 0);
 
     const calcNetWorth = (d) => {
@@ -308,6 +313,135 @@
       );
     };
 
+    const CHART_RANGES = [
+      { label: '1M', range: '1mo', interval: '1d'  },
+      { label: '3M', range: '3mo', interval: '1d'  },
+      { label: '6M', range: '6mo', interval: '1wk' },
+      { label: '1Y', range: '1y',  interval: '1wk' },
+    ];
+
+    const PortfolioChart = ({ items }) => {
+      const [rangeIdx, setRangeIdx] = useState(3);
+      const [series,   setSeries]   = useState(null);
+      const [loading,  setLoading]  = useState(false);
+      const [failed,   setFailed]   = useState(false);
+
+      const tickerItems = items.filter(h => !h._manual && h.symbol && holdingShares(h) > 0 && h.price);
+      const manualTotal = items.filter(h => h._manual).reduce((s, h) => s + (+h.value || 0), 0);
+
+      const fetchChart = async () => {
+        if (tickerItems.length === 0) return;
+        setLoading(true); setFailed(false); setSeries(null);
+        const { range, interval } = CHART_RANGES[rangeIdx];
+        const parseHistory = (data) => {
+          const result = data?.chart?.result?.[0];
+          if (!result) return null;
+          const ts = result.timestamp || [];
+          const px = result.indicators?.adjclose?.[0]?.adjclose || result.indicators?.quote?.[0]?.close || [];
+          return ts.map((t, i) => ({ date: t, price: px[i] })).filter(p => p.price != null);
+        };
+        const fetchHist = async (sym) => {
+          const path = `/v8/finance/chart/${encodeURIComponent(sym)}?interval=${interval}&range=${range}`;
+          const urls = [`https://query1.finance.yahoo.com${path}`, `https://query2.finance.yahoo.com${path}`];
+          for (const url of urls) {
+            try { const r = await fetch(url); if (r.ok) { const h = parseHistory(await r.json()); if (h?.length) return h; } } catch {}
+          }
+          for (const url of urls) {
+            try { const r = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`); if (r.ok) { const h = parseHistory(await r.json()); if (h?.length) return h; } } catch {}
+          }
+          try {
+            const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(urls[0])}`);
+            if (r.ok) { const w = await r.json(); const h = parseHistory(JSON.parse(w.contents)); if (h?.length) return h; }
+          } catch {}
+          return null;
+        };
+
+        const histories = await Promise.all(tickerItems.map(async h => ({ shares: holdingShares(h), history: await fetchHist(h.symbol) })));
+        if (histories.some(h => !h.history)) { setFailed(true); setLoading(false); return; }
+
+        const refDates = histories[0].history.map(p => p.date);
+        const built = refDates.map(date => {
+          let value = manualTotal;
+          for (const { shares, history } of histories) {
+            const pt = history.slice().reverse().find(p => p.date <= date);
+            if (pt) value += shares * pt.price;
+          }
+          return { date, value };
+        }).filter(p => p.value > 0);
+
+        setSeries(built.length > 1 ? built : null);
+        setLoading(false);
+      };
+
+      useEffect(() => { fetchChart(); }, [rangeIdx, tickerItems.length]);
+
+      if (tickerItems.length === 0) return null;
+
+      const W = 500, H = 150, padL = 8, padR = 8, padT = 8, padB = 28;
+      const iW = W - padL - padR, iH = H - padT - padB;
+
+      const renderChart = () => {
+        if (loading) return <div className="h-[120px] flex items-center justify-center text-[12px] text-white/40">Loading chart…</div>;
+        if (failed || !series) return <div className="h-[120px] flex items-center justify-center text-[12px] text-white/40">Chart unavailable</div>;
+
+        const vals = series.map(p => p.value);
+        const minV = Math.min(...vals), maxV = Math.max(...vals);
+        const firstV = vals[0], lastV = vals[vals.length - 1];
+        const gain = lastV - firstV;
+        const gainPct = firstV > 0 ? (gain / firstV) * 100 : 0;
+        const positive = gain >= 0;
+        const color = positive ? '#34d399' : '#f87171';
+        const n = series.length;
+        const xS = (i) => padL + (i / (n - 1)) * iW;
+        const yS = (v) => padT + iH - ((v - minV) / (maxV - minV || 1)) * iH;
+        const line = series.map((p, i) => `${i === 0 ? 'M' : 'L'}${xS(i).toFixed(1)},${yS(p.value).toFixed(1)}`).join(' ');
+        const area = `${line} L${xS(n-1).toFixed(1)},${(padT+iH).toFixed(1)} L${padL},${(padT+iH).toFixed(1)} Z`;
+        const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+        return (
+          <>
+            <div className="flex items-baseline gap-2 mb-2">
+              <span className={`text-[20px] font-bold tabular-nums ${positive ? 'text-emerald-400' : 'text-red-400'}`}>
+                {positive ? '+' : ''}{fmt$exact(gain)}
+              </span>
+              <span className={`text-[13px] font-medium ${positive ? 'text-emerald-400/70' : 'text-red-400/70'}`}>
+                {positive ? '+' : ''}{gainPct.toFixed(2)}% this period
+              </span>
+            </div>
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{height: 130}}>
+              <defs>
+                <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.25"/>
+                  <stop offset="100%" stopColor={color} stopOpacity="0.02"/>
+                </linearGradient>
+              </defs>
+              <path d={area} fill="url(#cg)"/>
+              <path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+              <text x={padL} y={H-6} fill="rgba(255,255,255,0.35)" fontSize="8">{fmtDate(series[0].date)}</text>
+              <text x={W-padR} y={H-6} fill="rgba(255,255,255,0.35)" fontSize="8" textAnchor="end">{fmtDate(series[n-1].date)}</text>
+            </svg>
+          </>
+        );
+      };
+
+      return (
+        <div className="bg-[#4A7E75] rounded-2xl p-4 mb-5 border border-[#1E3D38]">
+          <div className="flex items-center justify-between mb-1">
+            <div className="text-[11px] uppercase tracking-widest text-white/55">Portfolio Performance</div>
+            <div className="flex gap-1">
+              {CHART_RANGES.map((r, idx) => (
+                <button key={r.label} onClick={() => setRangeIdx(idx)}
+                  className={`text-[11px] px-2 py-0.5 rounded font-medium transition-colors ${rangeIdx === idx ? 'bg-[#1E3D38] text-white' : 'text-white/40 hover:text-white'}`}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {renderChart()}
+        </div>
+      );
+    };
+
     const HoldingsEditor = ({ title, subtitle, accountPlaceholder, items, setItems, onBack }) => {
       const [refreshing, setRefreshing]   = useState(false);
       const [lastRefresh, setLastRefresh] = useState(null);
@@ -320,12 +454,34 @@
         setTimeout(() => setSaved(false), 1800);
       };
 
+      const [showAddMenu, setShowAddMenu] = useState(false);
+      const [loadingCards, setLoadingCards] = useState(new Set());
+      const [doneCards,    setDoneCards]    = useState(new Set());
+
+      const refreshOne = async (i) => {
+        const h = items[i];
+        if (!h.symbol || h._manual) return;
+        setLoadingCards(prev => new Set(prev).add(i));
+        const data = await fetchStockData(h.symbol);
+        const next = [...items];
+        if (data) {
+          next[i] = { ...next[i], price: data.price, previousClose: data.previousClose, dividendRate: data.dividendRate || 0, exDividendDate: data.exDividendDate || null, dividendDate: data.dividendDate || null, fetchError: false };
+        } else {
+          next[i] = { ...next[i], fetchError: true };
+        }
+        setItems(next);
+        setLoadingCards(prev => { const s = new Set(prev); s.delete(i); return s; });
+        setDoneCards(prev => new Set(prev).add(i));
+        setTimeout(() => setDoneCards(prev => { const s = new Set(prev); s.delete(i); return s; }), 2000);
+      };
+
       const update = (i, key, val) => {
         const next = [...items];
         next[i] = { ...next[i], [key]: val };
         setItems(next);
       };
-      const addItem    = () => setItems([...items, { symbol: '', shares: '', costBasis: '', price: '', previousClose: '', account: '' }]);
+      const addHolding = () => { setItems([...items, { symbol: '', lots: [{ shares: '', costBasis: '' }], price: '', previousClose: '', account: '' }]); setShowAddMenu(false); };
+      const addManual  = () => { setItems([...items, { _manual: true, name: '', value: '', account: '' }]); setShowAddMenu(false); };
       const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
 
       const refreshAll = async () => {
@@ -334,7 +490,7 @@
         const next   = [...items];
         const errors = [];
         await Promise.all(items.map(async (h, i) => {
-          if (!h.symbol) return;
+          if (h._manual || !h.symbol) return;
           const data = await fetchStockData(h.symbol);
           if (data) {
             next[i] = { ...next[i], price: data.price, previousClose: data.previousClose, dividendRate: data.dividendRate || 0, exDividendDate: data.exDividendDate || null, dividendDate: data.dividendDate || null, fetchError: false };
@@ -354,16 +510,16 @@
       }, []);
 
       const totals = items.reduce((acc, h) => {
-        const shares      = +h.shares || 0;
-        const price       = +h.price  || 0;
-        const cost        = +h.costBasis || 0;
-        const marketValue = shares * price;
-        const totalCost   = shares * cost;
-        const dayChange   = price && h.previousClose ? (price - +h.previousClose) * shares : 0;
-        acc.marketValue   += marketValue;
-        acc.totalCost     += totalCost;
-        acc.dayChange     += dayChange;
-        acc.annualDivs    += shares * (+h.dividendRate || 0);
+        if (h._manual) { acc.marketValue += +h.value || 0; return acc; }
+        const shares    = holdingShares(h);
+        const price     = +h.price || 0;
+        const mv        = shares * price;
+        const tc        = holdingCost(h);
+        const dayChange = price && h.previousClose ? (price - +h.previousClose) * shares : 0;
+        acc.marketValue += mv;
+        acc.totalCost   += tc;
+        acc.dayChange   += dayChange;
+        acc.annualDivs  += shares * (+h.dividendRate || 0);
         return acc;
       }, { marketValue: 0, totalCost: 0, dayChange: 0, annualDivs: 0 });
 
@@ -424,6 +580,8 @@
               </div>
             )}
 
+            <PortfolioChart items={items} />
+
             {fetchErrors.length > 0 && (
               <div className="bg-red-100 border border-red-300 rounded-xl px-4 py-3 mb-4">
                 <div className="text-[12px] font-semibold text-red-700 mb-1">⚠ Couldn't fetch prices for: {fetchErrors.join(', ')}</div>
@@ -438,11 +596,40 @@
             )}
 
             {items.map((h, i) => {
-              const shares      = +h.shares || 0;
+              if (h._manual) return (
+                <div key={i} className="bg-[#4A7E75] rounded-2xl p-4 mb-3 border border-[#1E3D38]">
+                  <div className="flex items-center justify-between mb-3">
+                    <input
+                      type="text"
+                      value={h.name || ''}
+                      onChange={e => update(i, 'name', e.target.value)}
+                      placeholder="Account name (e.g. Fidelity Brokerage)"
+                      className="bg-transparent outline-none text-[15px] font-bold text-white placeholder:text-white/40 flex-1"
+                    />
+                    <button onClick={() => removeItem(i)} className="text-white/40 hover:text-red-400 p-1 ml-2"><Trash2 size={15} /></button>
+                  </div>
+                  <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2.5 border border-[#1E3D38]">
+                    <span className="text-white/50 text-[14px]">$</span>
+                    <input
+                      type="text" inputMode="decimal"
+                      value={withCommas(h.value)}
+                      onChange={e => update(i, 'value', cleanNumeric(e.target.value))}
+                      placeholder="Total account value"
+                      className="flex-1 bg-transparent outline-none text-[15px] ml-1 font-medium tabular-nums text-white"
+                    />
+                  </div>
+                  <div className="text-[10px] text-white/30 mt-1.5 pl-1">Manual entry · no live price</div>
+                </div>
+              );
+
+              const lots        = h.lots || [{ shares: h.shares || '', costBasis: h.costBasis || '' }];
+              const updateLot   = (li, key, val) => { const nl = [...lots]; nl[li] = {...nl[li], [key]: val}; update(i, 'lots', nl); };
+              const addLot      = () => update(i, 'lots', [...lots, { shares: '', costBasis: '' }]);
+              const removeLot   = (li) => update(i, 'lots', lots.filter((_, idx) => idx !== li));
+              const shares      = holdingShares(h);
               const price       = +h.price  || 0;
-              const cost        = +h.costBasis || 0;
               const marketValue = shares * price;
-              const totalCost   = shares * cost;
+              const totalCost   = holdingCost(h);
               const gain        = marketValue - totalCost;
               const gainPct     = totalCost > 0 ? (gain / totalCost) * 100 : 0;
               const dayChg      = price && h.previousClose ? (price - +h.previousClose) * shares : 0;
@@ -469,16 +656,23 @@
                       className="bg-transparent outline-none text-[18px] font-bold text-white placeholder:text-white/40/30 w-28 tracking-wide"
                     />
                     <div className="flex items-center gap-2">
-                      {price > 0 && (
-                        <div className="text-right">
-                          <div className="text-[14px] font-bold text-white tabular-nums">${price.toFixed(2)}</div>
-                          {h.previousClose && (
-                            <div className={`text-[11px] tabular-nums ${price >= +h.previousClose ? 'text-emerald-400' : 'text-red-400'}`}>
-                              {price >= +h.previousClose ? '▲' : '▼'} {((price - +h.previousClose) / +h.previousClose * 100).toFixed(2)}%
-                            </div>
-                          )}
+                      <div className="text-right">
+                        <div className="flex items-center justify-end">
+                          <span className="text-[13px] text-white/40 mr-0.5">$</span>
+                          <input
+                            type="text" inputMode="decimal"
+                            value={h.price || ''}
+                            onChange={e => update(i, 'price', cleanNumeric(e.target.value))}
+                            placeholder="price"
+                            className="bg-transparent outline-none text-[14px] font-bold text-white tabular-nums text-right w-20 placeholder:text-white/30"
+                          />
                         </div>
-                      )}
+                        {price > 0 && h.previousClose && (
+                          <div className={`text-[11px] tabular-nums ${price >= +h.previousClose ? 'text-emerald-400' : 'text-red-400'}`}>
+                            {price >= +h.previousClose ? '▲' : '▼'} {((price - +h.previousClose) / +h.previousClose * 100).toFixed(2)}%
+                          </div>
+                        )}
+                      </div>
                       <button onClick={() => removeItem(i)} className="text-white/40 hover:text-red-400 p-1">
                         <Trash2 size={15} />
                       </button>
@@ -493,32 +687,42 @@
                     className="w-full bg-transparent outline-none text-[12px] text-white/60 placeholder:text-white/40/30 mb-3"
                   />
 
-                  <div className="grid grid-cols-2 gap-2 mb-3">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider text-white/55 mb-1">Shares</div>
-                      <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
-                        <input
-                          type="text" inputMode="decimal"
-                          value={h.shares}
-                          onChange={e => update(i, 'shares', cleanNumeric(e.target.value))}
-                          placeholder="0"
-                          className="flex-1 bg-transparent outline-none text-[14px] font-medium tabular-nums text-white min-w-0"
-                        />
+                  <div className="mb-2">
+                    {lots.length > 1 && (
+                      <div className="grid grid-cols-2 gap-1 mb-1 px-1">
+                        <div className="text-[10px] uppercase tracking-wider text-white/40">Shares</div>
+                        <div className="text-[10px] uppercase tracking-wider text-white/40">Cost / share</div>
                       </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider text-white/55 mb-1">Avg cost / share</div>
-                      <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
-                        <span className="text-white/50 text-[13px]">$</span>
-                        <input
-                          type="text" inputMode="decimal"
-                          value={h.costBasis}
-                          onChange={e => update(i, 'costBasis', cleanNumeric(e.target.value))}
-                          placeholder="0"
-                          className="flex-1 bg-transparent outline-none text-[14px] ml-1 font-medium tabular-nums text-white min-w-0"
-                        />
+                    )}
+                    {lots.map((lot, li) => (
+                      <div key={li} className="flex items-center gap-2 mb-1.5">
+                        {lots.length === 1 && <div className="text-[10px] uppercase tracking-wider text-white/40 w-12 shrink-0">Shares</div>}
+                        <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38] flex-1 min-w-0">
+                          <input type="text" inputMode="decimal"
+                            value={lot.shares}
+                            onChange={e => updateLot(li, 'shares', cleanNumeric(e.target.value))}
+                            placeholder="0"
+                            className="flex-1 bg-transparent outline-none text-[14px] font-medium tabular-nums text-white min-w-0"
+                          />
+                        </div>
+                        {lots.length === 1 && <div className="text-[10px] uppercase tracking-wider text-white/40 w-16 shrink-0 text-right">Cost/sh</div>}
+                        <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38] flex-1 min-w-0">
+                          <span className="text-white/50 text-[13px]">$</span>
+                          <input type="text" inputMode="decimal"
+                            value={lot.costBasis}
+                            onChange={e => updateLot(li, 'costBasis', cleanNumeric(e.target.value))}
+                            placeholder="0"
+                            className="flex-1 bg-transparent outline-none text-[14px] ml-1 font-medium tabular-nums text-white min-w-0"
+                          />
+                        </div>
+                        {lots.length > 1 && (
+                          <button onClick={() => removeLot(li)} className="text-white/30 hover:text-red-400 shrink-0"><Trash2 size={13} /></button>
+                        )}
                       </div>
-                    </div>
+                    ))}
+                    <button onClick={addLot} className="text-[11px] text-emerald-400/70 hover:text-emerald-400 transition-colors mt-0.5 pl-1">
+                      + Add purchase
+                    </button>
                   </div>
 
 
@@ -551,13 +755,42 @@
                       </div>
                     </div>
                   )}
+                  {h.symbol && (
+                    <button
+                      onClick={() => refreshOne(i)}
+                      disabled={loadingCards.has(i)}
+                      className={`w-full mt-3 py-2 rounded-xl text-[13px] font-medium transition-colors ${
+                        doneCards.has(i)
+                          ? 'bg-emerald-600/40 text-emerald-300'
+                          : loadingCards.has(i)
+                          ? 'bg-[#3D7068] text-white/50 cursor-not-allowed'
+                          : 'bg-[#3D7068] hover:bg-[#1E3D38] text-white'
+                      }`}
+                    >
+                      {loadingCards.has(i) ? 'Updating…' : doneCards.has(i) ? '✓ Updated' : 'Done'}
+                    </button>
+                  )}
                 </div>
               );
             })}
 
-            <button onClick={addItem} className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
-              <Plus size={16} /> Add holding
-            </button>
+            {showAddMenu ? (
+              <div className="bg-[#4A7E75] rounded-2xl border border-[#1E3D38] mb-2 overflow-hidden">
+                <button onClick={addHolding} className="w-full text-left px-5 py-4 text-[15px] font-medium text-white hover:bg-[#1E3D38] border-b border-[#1E3D38] transition-colors">
+                  <div>Stock / ETF</div>
+                  <div className="text-[12px] text-white/50 mt-0.5">Enter a ticker — price updates live</div>
+                </button>
+                <button onClick={addManual} className="w-full text-left px-5 py-4 text-[15px] font-medium text-white hover:bg-[#1E3D38] border-b border-[#1E3D38] transition-colors">
+                  <div>Account total</div>
+                  <div className="text-[12px] text-white/50 mt-0.5">Enter a dollar amount manually</div>
+                </button>
+                <button onClick={() => setShowAddMenu(false)} className="w-full text-center px-5 py-3 text-[13px] text-white/50 hover:bg-[#1E3D38] transition-colors">Cancel</button>
+              </div>
+            ) : (
+              <button onClick={() => setShowAddMenu(true)} className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+                <Plus size={16} /> Add holding
+              </button>
+            )}
           </div>
         </>
       );
@@ -719,6 +952,95 @@
       );
     };
 
+    // ---------- Debt payment editor (typed categories) ----------
+
+    const DEBT_PAYMENT_TYPES = [
+      { label: '🏠 Mortgage',      name: 'Mortgage',      emoji: '🏠' },
+      { label: '💳 Credit Card',   name: 'Credit Card',   emoji: '💳' },
+      { label: '🎓 Student Loan',  name: 'Student Loan',  emoji: '🎓' },
+      { label: '🚗 Auto Loan',     name: 'Auto Loan',     emoji: '🚗' },
+      { label: '💰 Personal Loan', name: 'Personal Loan', emoji: '💰' },
+      { label: '📋 Other',         name: 'Other debt',    emoji: '📋' },
+      { label: '✏️ Custom',        name: '',              emoji: ''   },
+    ];
+
+    const DebtPaymentEditor = ({ items, setItems, onBack }) => {
+      const [showMenu, setShowMenu] = useState(false);
+      const update     = (i, key, val) => { const next = [...items]; next[i] = { ...next[i], [key]: val }; setItems(next); };
+      const addItem    = (type) => { setItems([...items, { name: type.name, amount: '', _emoji: type.emoji }]); setShowMenu(false); };
+      const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
+      const total      = sumItems(items);
+
+      return (
+        <>
+          <div className="px-6 pt-2 pb-4 flex items-center justify-between">
+            <button onClick={onBack} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> <span className="text-[15px]">Back</span>
+            </button>
+            <div className="text-[15px] font-bold text-white tabular-nums">{fmt$exact(total)}</div>
+          </div>
+          <div className="px-6 pb-6">
+            <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">Debt payments</h2>
+            <p className="text-white/60 mb-6 text-[15px]">Monthly payment for each debt you carry.</p>
+            {items.length === 0 && !showMenu && (
+              <div className="text-center text-white/50 text-[14px] py-8">No payments added yet.</div>
+            )}
+            {items.map((it, i) => (
+              <div key={i} className="bg-[#4A7E75] rounded-xl p-3 mb-3 border border-[#1E3D38]">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    {it._emoji && <span className="text-[16px] shrink-0">{it._emoji}</span>}
+                    <input
+                      type="text"
+                      value={it.name}
+                      onChange={e => update(i, 'name', e.target.value)}
+                      placeholder="Debt name"
+                      className="bg-transparent outline-none text-[15px] font-semibold text-white placeholder:text-white/40 flex-1 min-w-0"
+                    />
+                  </div>
+                  <button onClick={() => removeItem(i)} className="text-white hover:text-red-400 p-1 ml-2">
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+                <div className="flex items-center bg-[#3D7068] rounded-lg px-3 py-2 border border-[#1E3D38]">
+                  <span className="text-white/50 text-[15px]">$</span>
+                  <input
+                    type="text" inputMode="decimal"
+                    value={withCommas(it.amount)}
+                    onChange={e => update(i, 'amount', cleanNumeric(e.target.value))}
+                    placeholder="Monthly payment"
+                    className="flex-1 bg-transparent outline-none text-[16px] ml-1 font-medium tabular-nums text-white"
+                  />
+                </div>
+              </div>
+            ))}
+            {showMenu ? (
+              <div className="bg-[#4A7E75] rounded-2xl border border-[#1E3D38] mb-4 overflow-hidden shadow-lg">
+                {DEBT_PAYMENT_TYPES.map(t => (
+                  <button key={t.label} onClick={() => addItem(t)}
+                    className="w-full text-left px-5 py-3.5 text-[15px] font-medium text-white hover:bg-[#1E3D38] border-b border-[#1E3D38] last:border-0 transition-colors">
+                    {t.label}
+                  </button>
+                ))}
+                <button onClick={() => setShowMenu(false)}
+                  className="w-full text-center px-5 py-3 text-[13px] text-white/60 hover:bg-[#1E3D38] transition-colors">
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setShowMenu(true)}
+                className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+                <Plus size={16} /> Add debt payment
+              </button>
+            )}
+            <button onClick={onBack} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full mt-4 transition-colors">
+              Done
+            </button>
+          </div>
+        </>
+      );
+    };
+
     // ---------- Field ----------
 
     const Field = ({ label, value, onChange, prefix = '$', suffix }) => {
@@ -756,12 +1078,27 @@
     };
 
     const BudgetIntake = ({ data, setData, drilledInto, setDrilledInto, monthlyDividends = 0 }) => {
+      const [showDividends, setShowDividends] = useState(() => LS.load('budget_showDividends', true));
+      const toggleDividends = () => {
+        const next = !showDividends;
+        setShowDividends(next);
+        LS.save('budget_showDividends', next);
+      };
       if (drilledInto) {
         if (drilledInto === 'income') {
           return (
             <IncomeEditor
               items={data.income || []}
               setItems={(items) => setData({ ...data, income: items })}
+              onBack={() => setDrilledInto(null)}
+            />
+          );
+        }
+        if (drilledInto === 'debt') {
+          return (
+            <DebtPaymentEditor
+              items={data.debt || []}
+              setItems={(items) => setData({ ...data, debt: items })}
               onBack={() => setDrilledInto(null)}
             />
           );
@@ -779,7 +1116,8 @@
         );
       }
 
-      const r = calcBudget(data, monthlyDividends);
+      const activeDividends = showDividends ? monthlyDividends : 0;
+      const r = calcBudget(data, activeDividends);
       return (
         <div className="px-6 pb-8">
           <div className="sticky top-0 z-10 bg-[#3D7068] pt-6 pb-4 -mx-6 px-6">
@@ -791,13 +1129,23 @@
               <div className="text-[11px] uppercase tracking-widest text-white/55 mb-2">Income</div>
               <CategoryRow label="Income" total={sumItems(data.income)} items={data.income} onClick={() => setDrilledInto('income')} sublabel="paychecks, side income…" />
               {monthlyDividends > 0 && (
-                <div className="w-full flex items-center justify-between bg-[#3D7068] rounded-xl px-4 py-3.5 mb-2.5 border border-dashed border-emerald-700/50">
-                  <div className="text-left">
-                    <div className="text-[15px] font-semibold text-white">Dividend income</div>
-                    <div className="text-[12px] text-emerald-400/80 mt-0.5">auto · from investments</div>
+                showDividends ? (
+                  <div className="w-full flex items-center justify-between bg-[#3D7068] rounded-xl px-4 py-3.5 mb-2.5 border border-dashed border-emerald-700/50">
+                    <div className="text-left">
+                      <div className="text-[15px] font-semibold text-white">Dividend income</div>
+                      <div className="text-[12px] text-emerald-400/80 mt-0.5">auto · from investments</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-[16px] font-semibold text-emerald-400 tabular-nums">{fmt$exact(monthlyDividends)}</span>
+                      <button onClick={toggleDividends} className="text-[11px] text-white/40 hover:text-white/70 transition-colors">Hide</button>
+                    </div>
                   </div>
-                  <span className="text-[16px] font-semibold text-emerald-400 tabular-nums">{fmt$exact(monthlyDividends)}</span>
-                </div>
+                ) : (
+                  <div className="flex items-center justify-between mb-2.5 px-1">
+                    <span className="text-[12px] text-white/40">Dividend income hidden</span>
+                    <button onClick={toggleDividends} className="text-[11px] text-emerald-400/70 hover:text-emerald-400 transition-colors">Show</button>
+                  </div>
+                )
               )}
               <div className="text-[11px] uppercase tracking-widest text-white mt-5 mb-2">Expenses</div>
               <CategoryRow label="Housing" total={sumItems(data.housing)} items={data.housing} onClick={() => setDrilledInto('housing')} sublabel="rent, mortgage, utilities…" />
@@ -816,9 +1164,9 @@
                 <div className="flex justify-between text-[13px] text-white mb-1">
                   <span>Income</span><span className="tabular-nums">{fmt$exact(r.income)}</span>
                 </div>
-                {monthlyDividends > 0 && (
+                {activeDividends > 0 && (
                   <div className="flex justify-between text-[12px] text-emerald-400/80 mb-1.5 pl-3">
-                    <span>↳ dividends</span><span className="tabular-nums">{fmt$exact(monthlyDividends)}</span>
+                    <span>↳ dividends</span><span className="tabular-nums">{fmt$exact(activeDividends)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[13px] text-white mb-1.5">
@@ -1803,7 +2151,7 @@
           ...(networth.retirement  || []),
           ...retirementHoldings,
         ];
-        return allHoldings.reduce((sum, h) => sum + ((+h.shares || 0) * (+h.dividendRate || 0) / 12), 0);
+        return allHoldings.reduce((sum, h) => sum + (holdingShares(h) * (+h.dividendRate || 0) / 12), 0);
       }, [networth.investments, networth.retirement, networth.retirement401k, networth.retirementRoth, networth.retirementIRA, networth.retirementOther]);
 
       // Auto-refresh stock prices + dividend rates on mount
