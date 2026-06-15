@@ -82,6 +82,7 @@
     const Edit3         = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></Ico>;
     const Plus          = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M5 12h14"/><path d="M12 5v14"/></Ico>;
     const Check         = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M4 12 9 18 20 6"/></Ico>;
+    const ChevronLeft   = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="m15 18-6-6 6-6"/></Ico>;
     const ChevronRight  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="m9 18 6-6-6-6"/></Ico>;
     const Trash2        = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></Ico>;
     const ExternalLink  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></Ico>;
@@ -2246,10 +2247,31 @@
           {/* header */}
           <div className="flex justify-between items-center px-6 pt-5 pb-3 border-b border-[#1E3D38] shrink-0">
             <div className="text-[18px] font-bold text-white tracking-tight">Onecalc</div>
-            <div className="flex items-center gap-3">
-              <div className="text-[12px] font-bold tracking-[0.15em] text-white/60">{headings[tab]}</div>
+            <div className="flex items-center gap-2">
+              {(() => {
+                const tabIdx = tabs.findIndex(t => t.id === tab);
+                return (
+                  <>
+                    <button
+                      onClick={() => switchTab(tabs[tabIdx - 1].id)}
+                      disabled={tabIdx === 0}
+                      className="text-white/50 hover:text-white disabled:opacity-20 disabled:pointer-events-none p-1 transition-colors"
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    <div className="text-[12px] font-bold tracking-[0.15em] text-white/60 min-w-[72px] text-center">{headings[tab]}</div>
+                    <button
+                      onClick={() => switchTab(tabs[tabIdx + 1].id)}
+                      disabled={tabIdx === tabs.length - 1}
+                      className="text-white/50 hover:text-white disabled:opacity-20 disabled:pointer-events-none p-1 transition-colors"
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                  </>
+                );
+              })()}
               {completed[tab] && (
-                <div className="flex items-center gap-1 text-emerald-400 text-[11px] font-bold">
+                <div className="flex items-center gap-1 text-emerald-400 text-[11px] font-bold ml-1">
                   <Check size={12} strokeWidth={3} /> SAVED
                 </div>
               )}
