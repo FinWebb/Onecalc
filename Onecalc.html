@@ -7,7 +7,7 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1E3D38">
+  <meta name="theme-color" content="#0a1628">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,7 @@
       const c = document.createElement('canvas');
       c.width = c.height = S;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#3D7068';
+      ctx.fillStyle = '#0d2137';
       ctx.beginPath();
       ctx.moveTo(R, 0); ctx.lineTo(S - R, 0);
       ctx.arcTo(S, 0, S, R, R); ctx.lineTo(S, S - R);
@@ -28,7 +28,7 @@
       ctx.arcTo(0, S, 0, S - R, R); ctx.lineTo(0, R);
       ctx.arcTo(0, 0, R, 0, R);
       ctx.fill();
-      ctx.fillStyle = '#e6d488';
+      ctx.fillStyle = '#40a4d8';
       ctx.font = 'bold 230px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
@@ -53,7 +53,201 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-    body { margin: 0; background: #1E3D38; }
+    body { margin: 0; background: linear-gradient(180deg, #0a1628 0%, #0d2137 100%); min-height: 100vh; }
+
+    /* ── Underwater colour overrides ── */
+
+    /* Main page / outer wrapper bg */
+    .bg-\[\#3D7068\] { background-color: #0d2137 !important; }
+
+    /* Cards / panels — frosted glass */
+    .bg-\[\#4A7E75\] {
+      background-color: rgba(13,33,55,0.8) !important;
+      border-color: rgba(64,164,216,0.2) !important;
+      box-shadow: 0 0 12px rgba(64,164,216,0.08), 0 6px 24px rgba(0,0,0,0.4);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+
+    /* Active / pressed states */
+    .bg-\[\#1E3D38\] { background-color: rgba(10,22,40,0.95) !important; }
+
+    /* Borders */
+    .border-\[\#1E3D38\] { border-color: rgba(64,164,216,0.2) !important; }
+
+    /* Focus glow on input wrappers */
+    .focus-within\:border-emerald-400:focus-within {
+      border-color: rgba(64,164,216,0.5) !important;
+      box-shadow: 0 0 8px rgba(64,164,216,0.25);
+    }
+
+    /* Labels — soft blue */
+    .text-white\/70 { color: rgba(180,220,255,0.85) !important; }
+    .text-white\/60 { color: rgba(180,220,255,0.7) !important; }
+    .text-white\/55 { color: rgba(180,220,255,0.65) !important; }
+    .text-white\/50 { color: rgba(180,220,255,0.55) !important; }
+    .text-white\/40 { color: rgba(180,220,255,0.45) !important; }
+    .text-white\/30 { color: rgba(180,220,255,0.35) !important; }
+
+    /* Positive values */
+    .text-emerald-400 { color: #00ff9d !important; }
+    .text-emerald-300 { color: #00e08a !important; }
+    .text-emerald-400\/70 { color: rgba(0,255,157,0.7) !important; }
+    .text-emerald-400\/80 { color: rgba(0,255,157,0.8) !important; }
+    .bg-emerald-600\/40 { background-color: rgba(0,80,45,0.4) !important; }
+
+    /* Negative values */
+    .text-red-400 { color: #ff4d6d !important; }
+    .text-red-700 { color: #ff6080 !important; }
+    .text-red-400\/70 { color: rgba(255,77,109,0.7) !important; }
+    .bg-red-100 { background-color: rgba(100,0,30,0.3) !important; }
+    .border-red-300 { border-color: rgba(255,77,109,0.3) !important; }
+    .text-red-600\/70 { color: rgba(255,110,140,0.7) !important; }
+
+    /* Accent */
+    .border-emerald-700\/50 { border-color: rgba(64,164,216,0.3) !important; }
+
+    /* Tab bar — dark navy bg */
+    .border-t.bg-\[\#3D7068\] {
+      background-color: #08162a !important;
+      border-top-color: rgba(64,164,216,0.15) !important;
+    }
+
+    /* Hover on cards / buttons */
+    .hover\:bg-\[\#4A7E75\]:hover { background-color: rgba(13,33,55,0.9) !important; }
+    .hover\:bg-\[\#1E3D38\]:hover { background-color: rgba(10,22,40,0.95) !important; }
+
+    /* Accent gradient panels */
+    .from-emerald-500 { --tw-gradient-from: #1a5276 !important; }
+    .to-emerald-600 { --tw-gradient-to: #0d3b5e !important; }
+    .text-emerald-100 { color: rgba(180,220,255,0.8) !important; }
+
+    /* Primary action buttons */
+    .bg-emerald-500 { background-color: #40a4d8 !important; }
+    .hover\:bg-emerald-600:hover { background-color: #3590c0 !important; }
+
+    /* Info/highlight panels */
+    .bg-emerald-900\/30 { background-color: rgba(64,164,216,0.1) !important; }
+
+    /* Border-white overrides for dark theme */
+    .border-white\/50 { border-color: rgba(64,164,216,0.3) !important; }
+    .border-white\/30 { border-color: rgba(64,164,216,0.2) !important; }
+    .border-white\/15 { border-color: rgba(64,164,216,0.15) !important; }
+    .bg-white\/40 { background-color: rgba(64,164,216,0.15) !important; }
+
+    /* Input fields — dark bg */
+    input[type="text"] {
+      caret-color: #40a4d8;
+    }
+
+    /* ── Ambient background layer ── */
+    #ocean-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    #root > div > *:not(#ocean-bg) { position: relative; z-index: 1; }
+
+    @keyframes ambientFloat {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.6; }
+      100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+    }
+    @keyframes ambientFloat2 {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      12%  { opacity: 0.8; }
+      88%  { opacity: 0.4; }
+      100% { transform: translateY(-110vh) translateX(-20px); opacity: 0; }
+    }
+    @keyframes ambientFloat3 {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      8%   { opacity: 0.6; }
+      92%  { opacity: 0.3; }
+      100% { transform: translateY(-110vh) translateX(15px); opacity: 0; }
+    }
+    @keyframes rayPulse1 {
+      0%,100% { opacity: 0.025; }
+      50%     { opacity: 0.06; }
+    }
+    @keyframes rayPulse2 {
+      0%,100% { opacity: 0.03; }
+      50%     { opacity: 0.055; }
+    }
+    @keyframes rayPulse3 {
+      0%,100% { opacity: 0.02; }
+      50%     { opacity: 0.05; }
+    }
+    @keyframes causticDrift {
+      0%   { transform: translate(0, 0) scale(1); }
+      33%  { transform: translate(40px, -25px) scale(1.05); }
+      66%  { transform: translate(-30px, 15px) scale(0.97); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+
+    .ambient-particle {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(64,164,216,0.6) 0%, rgba(64,164,216,0) 70%);
+      will-change: transform, opacity;
+    }
+    .ambient-ray {
+      position: absolute;
+      top: -10%;
+      background: linear-gradient(180deg, rgba(64,164,216,0.12) 0%, rgba(64,164,216,0) 100%);
+      border-radius: 0 0 50% 50%;
+      will-change: opacity;
+    }
+    .caustic-layer {
+      position: absolute;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      will-change: transform;
+      background:
+        radial-gradient(ellipse 80px 60px at 20% 30%, rgba(64,164,216,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 100px 70px at 60% 50%, rgba(0,255,157,0.03) 0%, transparent 70%),
+        radial-gradient(ellipse 60px 90px at 80% 20%, rgba(64,164,216,0.05) 0%, transparent 70%),
+        radial-gradient(ellipse 90px 50px at 35% 70%, rgba(64,164,216,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 70px 80px at 70% 80%, rgba(0,255,157,0.025) 0%, transparent 70%),
+        radial-gradient(ellipse 110px 60px at 15% 85%, rgba(64,164,216,0.035) 0%, transparent 70%),
+        radial-gradient(ellipse 50px 100px at 90% 45%, rgba(64,164,216,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 85px 55px at 45% 15%, rgba(0,255,157,0.03) 0%, transparent 70%);
+    }
+
+    /* ── Home scroll animations ── */
+    @keyframes fogDrift1 {
+      0%,100% { transform: translateX(0%)   scaleX(1);    }
+      33%      { transform: translateX(7%)  scaleX(1.06); }
+      66%      { transform: translateX(-5%) scaleX(0.97); }
+    }
+    @keyframes fogDrift2 {
+      0%,100% { transform: translateX(0%)   scaleX(1);    }
+      40%      { transform: translateX(-8%) scaleX(0.95); }
+      70%      { transform: translateX(6%)  scaleX(1.04); }
+    }
+    @keyframes fogDrift3 {
+      0%,100% { transform: translateX(-3%)  scaleX(1.03); }
+      50%      { transform: translateX(5%)  scaleX(0.96); }
+    }
+    @keyframes particleFloat {
+      0%   { transform: translateY(0px);   opacity: 0; }
+      15%  { opacity: 1; }
+      85%  { opacity: 0.4; }
+      100% { transform: translateY(-55px); opacity: 0; }
+    }
+    @keyframes raySway {
+      0%,100% { opacity: 0.7; transform: scaleX(1); }
+      50%      { opacity: 1;   transform: scaleX(1.3); }
+    }
+    @keyframes waterShimmer {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-3px); }
+    }
+    @keyframes causticShift {
+      0%   { transform: translate(0,0); }
+      100% { transform: translate(60px,-40px); }
+    }
+    @keyframes scrollBounce {
+      0%,100% { transform: translateX(-50%) translateY(0); }
+      50%      { transform: translateX(-50%) translateY(8px); }
+    }
   </style>
 </head>
 <body>
@@ -87,6 +281,7 @@
     const Trash2        = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></Ico>;
     const ExternalLink  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></Ico>;
     const RefreshCw     = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></Ico>;
+    const Mountain      = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M8 3l4 8 5-5 5 15H2L8 3z"/><path d="M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19"/></Ico>;
 
     // ---------- pure calculation engines ----------
 
@@ -1915,6 +2110,11 @@
       if (!r) return <EmptyState message="Fill in your numbers to see your freedom number." onEdit={onEdit} />;
       return (
         <>
+          <div className="px-6 pt-4 pb-2">
+            <button onClick={onEdit} className="flex items-center text-emerald-400 font-medium gap-1">
+              <ArrowLeft size={18} /> Back
+            </button>
+          </div>
           <BigNumber
             label="Freedom Number"
             value={fmt$(r.nestEgg)}
@@ -1942,9 +2142,6 @@
               <ResultRow label="Your savings will grow to"       value={fmt$(r.fvCurrent)}    accent="text-emerald-400" />
               <ResultRow label="Gap to fill with contributions"  value={fmt$(r.gap)} />
             </div>
-            <button onClick={onEdit} className="w-full mt-5 text-emerald-400 font-medium py-3 flex items-center justify-center gap-2">
-              <Edit3 size={15} /> Edit assumptions
-            </button>
           </div>
         </>
       );
@@ -2107,6 +2304,107 @@
       },
     };
 
+    // ---------- Home landing page ----------
+
+    const clamp01 = x => Math.min(1, Math.max(0, x));
+
+    const HomeTab = ({ freedom, networth, scrollRef, onNavigate }) => {
+      const freedomResult  = (() => { try { return calcFreedom(freedom);  } catch { return null; } })();
+      const networthResult = (() => { try { return calcNetWorth(networth); } catch { return null; } })();
+      const freedomNum  = (freedomResult  && freedomResult.nestEgg   > 0) ? fmt$(freedomResult.nestEgg)   : '\u2014';
+      const networthNum = (networthResult && networthResult.totalAssets > 0) ? fmt$exact(networthResult.netWorth) : '\u2014';
+
+      return (
+        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#1a1018' }}>
+          {/* Mountain image */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            backgroundImage: 'url(assets/mountain.jpg)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center 20%',
+            backgroundRepeat: 'no-repeat',
+          }} />
+
+          {/* Dark gradient overlay for readability */}
+          <div style={{
+            position: 'absolute', inset: 0,
+            background: 'linear-gradient(to bottom, rgba(10,8,20,0.3) 0%, rgba(10,8,20,0.1) 30%, rgba(10,8,20,0.15) 60%, rgba(10,22,40,0.85) 100%)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Top vignette */}
+          <div style={{
+            position: 'absolute', top: 0, left: 0, right: 0, height: '30%',
+            background: 'linear-gradient(to bottom, rgba(10,8,20,0.65) 0%, rgba(10,8,20,0.2) 70%, transparent 100%)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Financial data — centered between top and peak */}
+          <div style={{
+            position: 'absolute', top: 0, left: 0, right: '4%', height: '28%',
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            pointerEvents: 'none',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif',
+          }}>
+            <div style={{
+              fontSize: '9px', fontWeight: '700', letterSpacing: '4px',
+              color: 'rgba(0,255,157,0.55)', marginBottom: '4px',
+            }}>FREEDOM NUMBER</div>
+            <div style={{
+              fontSize: '48px', fontWeight: '800',
+              color: '#00ff9d',
+              textShadow: '0 0 30px rgba(0,255,157,0.4), 0 2px 20px rgba(0,0,0,0.5)',
+              lineHeight: 1,
+            }}>{freedomNum}</div>
+            <div style={{
+              width: '100px', height: '1px', margin: '8px 0',
+              background: 'rgba(255,255,255,0.1)',
+            }} />
+            <div style={{
+              fontSize: '9px', fontWeight: '600', letterSpacing: '3px',
+              color: 'rgba(255,255,255,0.35)', marginBottom: '3px',
+            }}>NET WORTH</div>
+            <div style={{
+              fontSize: '22px', fontWeight: '700',
+              color: 'rgba(255,255,255,0.7)',
+              textShadow: '0 2px 15px rgba(0,0,0,0.5)',
+            }}>{networthNum}</div>
+          </div>
+
+          {/* CTA buttons */}
+          <div style={{
+            position: 'absolute', bottom: '5%', left: 0, right: 0,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px',
+            padding: '0 28px',
+          }}>
+            <div style={{
+              fontSize: '9px', fontWeight: '700', letterSpacing: '3.5px',
+              color: 'rgba(64,164,216,0.5)',
+            }}>EXPLORE YOUR FINANCES</div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {[
+                { label: 'Budget',    id: 'budget'   },
+                { label: 'Net Worth', id: 'networth' },
+                { label: 'Freedom #', id: 'freedom'  },
+                { label: 'Debt',      id: 'debt'     },
+              ].map(t => (
+                <button key={t.id} onClick={() => onNavigate(t.id)} style={{
+                  background: 'rgba(10,26,50,0.7)',
+                  border: '1px solid rgba(64,164,216,0.2)',
+                  borderRadius: '99px',
+                  color: 'rgba(255,255,255,0.7)',
+                  fontSize: '11px', fontWeight: '600',
+                  padding: '8px 18px', cursor: 'pointer',
+                  backdropFilter: 'blur(6px)',
+                  WebkitBackdropFilter: 'blur(6px)',
+                }}>{t.label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
     // ---------- main App ----------
 
     const INITIAL_BUDGET   = { income: [], housing: [], transportation: [], food: [], health: [], personal: [], debt: [], other: [], savings: [] };
@@ -2123,7 +2421,7 @@
     const INITIAL_FREEDOM  = { currentAge: '', retireAge: '', deathAge: '', returnRate: '10', annualWithdrawal: '', inflation: '3', contribGrowth: '', currentSavings: '' };
 
     function App() {
-      const [tab, setTab]           = useState(() => LS.load('finapp_tab', 'budget'));
+      const [tab, setTab]           = useState(() => LS.load('finapp_tab', 'home'));
       const [completed, setCompleted] = useState(() => LS.load('finapp_completed', { budget: false, networth: false, freedom: false, debt: false }));
       const [drilledInto, setDrilledInto] = useState({ budget: null, networth: null });
       const scrollRef   = useRef(null);
@@ -2187,6 +2485,7 @@
       }, [tab, completed, budget, networth, freedom, loans]);
 
       const tabs = [
+        { id: 'home',     icon: Mountain,   label: 'Home'      },
         { id: 'budget',   icon: Wallet,     label: 'Budget'    },
         { id: 'networth', icon: TrendingUp, label: 'Net Worth' },
         { id: 'freedom',  icon: Target,     label: 'Freedom'   },
@@ -2198,9 +2497,10 @@
         requestAnimationFrame(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; });
       };
 
-      const headings = { budget: 'BUDGET', networth: 'NET WORTH', freedom: 'FREEDOM #', debt: 'DEBT' };
+      const headings = { home: '', budget: 'BUDGET', networth: 'NET WORTH', freedom: 'FREEDOM #', debt: 'DEBT' };
 
       const resetTab = () => {
+        if (tab === 'home')     { if (scrollRef.current) scrollRef.current.scrollTop = 0; return; }
         if (tab === 'budget')   { setBudget(INITIAL_BUDGET);   setCompleted(p => ({...p, budget: false}));   setDrilledInto(p => ({...p, budget: null})); }
         if (tab === 'networth') { setNetworth(INITIAL_NETWORTH); setCompleted(p => ({...p, networth: false})); setDrilledInto(p => ({...p, networth: null})); }
         if (tab === 'freedom')  { setFreedom(INITIAL_FREEDOM);  setCompleted(p => ({...p, freedom: false})); }
@@ -2209,6 +2509,9 @@
       };
 
       const renderTab = () => {
+        if (tab === 'home') {
+          return <HomeTab freedom={freedom} networth={networth} scrollRef={scrollRef} onNavigate={switchTab} />;
+        }
         if (tab === 'budget') {
           return completed.budget
             ? <BudgetResult data={budget} onEdit={() => setCompleted({...completed, budget: false})} monthlyDividends={monthlyDividends} />
@@ -2244,6 +2547,27 @@
       return (
         <div className="h-screen bg-[#3D7068] flex flex-col font-sans"
           style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif' }}>
+          {/* ambient underwater background */}
+          <div id="ocean-bg">
+            {/* particles */}
+            <div className="ambient-particle" style={{ width: 3, height: 3, left: '8%',  bottom: '-5%', animation: 'ambientFloat 18s linear infinite' }} />
+            <div className="ambient-particle" style={{ width: 2, height: 2, left: '22%', bottom: '-8%', animation: 'ambientFloat2 24s linear infinite 3s' }} />
+            <div className="ambient-particle" style={{ width: 4, height: 4, left: '45%', bottom: '-3%', animation: 'ambientFloat3 20s linear infinite 7s' }} />
+            <div className="ambient-particle" style={{ width: 2, height: 2, left: '62%', bottom: '-6%', animation: 'ambientFloat 26s linear infinite 11s' }} />
+            <div className="ambient-particle" style={{ width: 3, height: 3, left: '78%', bottom: '-4%', animation: 'ambientFloat2 22s linear infinite 5s' }} />
+            <div className="ambient-particle" style={{ width: 2, height: 2, left: '35%', bottom: '-9%', animation: 'ambientFloat3 28s linear infinite 14s' }} />
+            <div className="ambient-particle" style={{ width: 3, height: 3, left: '55%', bottom: '-7%', animation: 'ambientFloat 21s linear infinite 9s' }} />
+            <div className="ambient-particle" style={{ width: 2, height: 2, left: '90%', bottom: '-5%', animation: 'ambientFloat2 25s linear infinite 17s' }} />
+            <div className="ambient-particle" style={{ width: 3, height: 3, left: '15%', bottom: '-10%', animation: 'ambientFloat3 23s linear infinite 2s' }} />
+            <div className="ambient-particle" style={{ width: 2, height: 2, left: '70%', bottom: '-3%', animation: 'ambientFloat 19s linear infinite 13s' }} />
+            {/* light rays */}
+            <div className="ambient-ray" style={{ left: '5%',  width: '12%', height: '70%', transform: 'rotate(-8deg)',  animation: 'rayPulse1 12s ease-in-out infinite' }} />
+            <div className="ambient-ray" style={{ left: '30%', width: '8%',  height: '60%', transform: 'rotate(-3deg)',  animation: 'rayPulse2 16s ease-in-out infinite 4s' }} />
+            <div className="ambient-ray" style={{ left: '55%', width: '10%', height: '65%', transform: 'rotate(5deg)',   animation: 'rayPulse3 14s ease-in-out infinite 8s' }} />
+            <div className="ambient-ray" style={{ left: '80%', width: '9%',  height: '55%', transform: 'rotate(10deg)',  animation: 'rayPulse1 18s ease-in-out infinite 2s' }} />
+            {/* caustic ripple overlay */}
+            <div className="caustic-layer" style={{ animation: 'causticDrift 30s ease-in-out infinite', opacity: 0.7 }} />
+          </div>
           {/* header */}
           <div className="flex justify-between items-center px-6 pt-5 pb-3 border-b border-[#1E3D38] shrink-0">
             <div className="text-[18px] font-bold text-white tracking-tight">Onecalc</div>
