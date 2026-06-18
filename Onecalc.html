@@ -55,6 +55,57 @@
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
     body { margin: 0; background: linear-gradient(180deg, #0a1628 0%, #0d2137 100%); min-height: 100vh; }
 
+    /* ── Side menu ── */
+    .side-menu-overlay {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(0,0,0,0.5);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .side-menu-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .side-menu {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: 260px; z-index: 50;
+      background: rgba(8,16,32,0.95);
+      border-left: 1px solid rgba(64,164,216,0.15);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex; flex-direction: column;
+    }
+    .side-menu.open { transform: translateX(0); }
+
+    .side-menu-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 24px;
+      color: rgba(180,220,255,0.6);
+      font-size: 15px; font-weight: 600;
+      border: none; background: none; width: 100%;
+      text-align: left; cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all 0.2s ease;
+    }
+    .side-menu-item:hover { color: rgba(255,255,255,0.85); background: rgba(64,164,216,0.06); }
+    .side-menu-item.active {
+      color: #00ff9d;
+      border-left-color: #00ff9d;
+      background: rgba(0,255,157,0.04);
+    }
+
+    .hamburger-btn {
+      position: fixed; top: 16px; right: 16px; z-index: 35;
+      width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 12px;
+      background: rgba(8,16,32,0.6);
+      border: 1px solid rgba(64,164,216,0.2);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      cursor: pointer; color: rgba(255,255,255,0.8);
+    }
+
     /* ── Underwater colour overrides ── */
 
     /* Main page / outer wrapper bg */
@@ -282,6 +333,8 @@
     const ExternalLink  = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></Ico>;
     const RefreshCw     = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></Ico>;
     const Mountain      = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M8 3l4 8 5-5 5 15H2L8 3z"/><path d="M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19"/></Ico>;
+    const Menu          = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></Ico>;
+    const X             = ({ size, strokeWidth, className }) => <Ico size={size} sw={strokeWidth} cls={className}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Ico>;
 
     // ---------- pure calculation engines ----------
 
@@ -2309,13 +2362,61 @@
     const clamp01 = x => Math.min(1, Math.max(0, x));
 
     const HomeTab = ({ freedom, networth, scrollRef, onNavigate }) => {
+      const [scrollY, setScrollY] = useState(0);
+      const [viewH, setViewH] = useState(window.innerHeight);
+
+      useEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        setViewH(el.clientHeight || window.innerHeight);
+        const onScroll = () => setScrollY(el.scrollTop);
+        el.addEventListener('scroll', onScroll, { passive: true });
+        return () => el.removeEventListener('scroll', onScroll);
+      }, []);
+
+      const splashProgress = clamp01(scrollY / (viewH * 0.8));
+
       const freedomResult  = (() => { try { return calcFreedom(freedom);  } catch { return null; } })();
       const networthResult = (() => { try { return calcNetWorth(networth); } catch { return null; } })();
-      const freedomNum  = (freedomResult  && freedomResult.nestEgg   > 0) ? fmt$(freedomResult.nestEgg)   : '\u2014';
-      const networthNum = (networthResult && networthResult.totalAssets > 0) ? fmt$exact(networthResult.netWorth) : '\u2014';
+      const freedomNum  = (freedomResult  && freedomResult.nestEgg   > 0) ? fmt$(freedomResult.nestEgg)   : '—';
+      const networthNum = (networthResult && networthResult.totalAssets > 0) ? fmt$exact(networthResult.netWorth) : '—';
 
       return (
-        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#1a1018' }}>
+        <div style={{ minHeight: '200vh' }}>
+          {/* Splash overlay */}
+          <div style={{
+            position: 'fixed', inset: 0, zIndex: 20,
+            opacity: 1 - splashProgress,
+            pointerEvents: 'none',
+            display: splashProgress >= 1 ? 'none' : 'block',
+          }}>
+            <div style={{
+              position: 'absolute', inset: 0,
+              backgroundImage: 'url(assets/splash.jpg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center center',
+              transform: `scale(${1 + splashProgress * 0.08})`,
+            }} />
+            <div style={{
+              position: 'absolute', inset: 0,
+              background: 'linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.4) 100%)',
+              pointerEvents: 'none',
+            }} />
+            {/* Scroll hint */}
+            <div style={{
+              position: 'absolute', bottom: '8%', left: '50%', transform: 'translateX(-50%)',
+              textAlign: 'center', pointerEvents: 'none',
+              opacity: Math.max(0, 1 - splashProgress * 3),
+              animation: 'scrollBounce 2.2s ease-in-out infinite',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif',
+            }}>
+              <div style={{ fontSize: '10px', fontWeight: '700', letterSpacing: '4px', color: 'rgba(255,255,255,0.5)', marginBottom: '5px' }}>SCROLL</div>
+              <div style={{ fontSize: '18px', color: 'rgba(255,255,255,0.4)' }}>↓</div>
+            </div>
+          </div>
+
+          {/* Main home content — sticky behind splash */}
+          <div style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'hidden', background: '#1a1018' }}>
           {/* Mountain image */}
           <div style={{
             position: 'absolute', inset: 0,
@@ -2378,10 +2479,11 @@
             padding: '0 28px',
           }}>
             <div style={{
-              fontSize: '13px', fontWeight: '700', letterSpacing: '4px',
-              color: 'rgba(255,255,255,0.5)',
+              fontSize: '14px', fontWeight: '700', letterSpacing: '5px',
+              color: 'rgba(255,255,255,0.85)',
+              textShadow: '0 2px 10px rgba(0,0,0,0.5)',
             }}>EXPLORE YOUR FINANCES</div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
               {[
                 { label: 'Budget',    id: 'budget'   },
                 { label: 'Net Worth', id: 'networth' },
@@ -2389,17 +2491,19 @@
                 { label: 'Debt',      id: 'debt'     },
               ].map(t => (
                 <button key={t.id} onClick={() => onNavigate(t.id)} style={{
-                  background: 'rgba(10,26,50,0.7)',
-                  border: '1px solid rgba(64,164,216,0.2)',
+                  background: 'rgba(0,0,0,0.5)',
+                  border: '1px solid rgba(255,255,255,0.25)',
                   borderRadius: '99px',
-                  color: 'rgba(255,255,255,0.7)',
-                  fontSize: '11px', fontWeight: '600',
-                  padding: '8px 18px', cursor: 'pointer',
-                  backdropFilter: 'blur(6px)',
-                  WebkitBackdropFilter: 'blur(6px)',
+                  color: 'rgba(255,255,255,0.95)',
+                  fontSize: '13px', fontWeight: '600',
+                  padding: '10px 24px', cursor: 'pointer',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  boxShadow: '0 0 15px rgba(0,255,157,0.1), 0 4px 15px rgba(0,0,0,0.3)',
                 }}>{t.label}</button>
               ))}
             </div>
+          </div>
           </div>
         </div>
       );
@@ -2421,9 +2525,10 @@
     const INITIAL_FREEDOM  = { currentAge: '', retireAge: '', deathAge: '', returnRate: '10', annualWithdrawal: '', inflation: '3', contribGrowth: '', currentSavings: '' };
 
     function App() {
-      const [tab, setTab]           = useState(() => LS.load('finapp_tab', 'home'));
+      const [tab, setTab]           = useState('home');
       const [completed, setCompleted] = useState(() => LS.load('finapp_completed', { budget: false, networth: false, freedom: false, debt: false }));
       const [drilledInto, setDrilledInto] = useState({ budget: null, networth: null });
+      const [menuOpen, setMenuOpen] = useState(false);
       const scrollRef   = useRef(null);
       const savedScroll = useRef({ budget: 0, networth: 0 });
 
@@ -2494,6 +2599,7 @@
 
       const switchTab = (id) => {
         setTab(id);
+        setMenuOpen(false);
         requestAnimationFrame(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; });
       };
 
@@ -2569,64 +2675,32 @@
             <div className="caustic-layer" style={{ animation: 'causticDrift 30s ease-in-out infinite', opacity: 0.7 }} />
           </div>
           {/* header */}
-          <div className="flex justify-between items-center px-6 pt-5 pb-3 border-b border-[#1E3D38] shrink-0">
+          <div className="flex justify-between items-center px-6 pt-5 pb-3 border-b border-[#1E3D38] shrink-0"
+            style={tab === 'home' ? { position: 'fixed', top: 0, left: 0, right: 0, zIndex: 30, borderBottom: 'none', background: 'transparent' } : undefined}>
             <div className="text-[18px] font-bold text-white tracking-tight">Onecalc</div>
-            <div className="flex items-center gap-2">
-              {(() => {
-                const tabIdx = tabs.findIndex(t => t.id === tab);
-                return (
-                  <>
-                    <button
-                      onClick={() => switchTab(tabs[tabIdx - 1].id)}
-                      disabled={tabIdx === 0}
-                      className="text-white/50 hover:text-white disabled:opacity-20 disabled:pointer-events-none p-1 transition-colors"
-                    >
-                      <ChevronLeft size={18} />
-                    </button>
-                    <div className="text-[12px] font-bold tracking-[0.15em] text-white/60 min-w-[72px] text-center">{headings[tab]}</div>
-                    <button
-                      onClick={() => switchTab(tabs[tabIdx + 1].id)}
-                      disabled={tabIdx === tabs.length - 1}
-                      className="text-white/50 hover:text-white disabled:opacity-20 disabled:pointer-events-none p-1 transition-colors"
-                    >
-                      <ChevronRight size={18} />
-                    </button>
-                  </>
-                );
-              })()}
-              {completed[tab] && (
-                <div className="flex items-center gap-1 text-emerald-400 text-[11px] font-bold ml-1">
-                  <Check size={12} strokeWidth={3} /> SAVED
-                </div>
-              )}
+            <div className="flex items-center gap-3">
+              {tabs.map(t => (
+                <button key={t.id} onClick={() => switchTab(t.id)}
+                  className={`text-[11px] font-semibold tracking-wide transition-colors ${tab === t.id ? 'text-emerald-400' : 'text-white/50 hover:text-white/80'}`}>
+                  {t.label}
+                </button>
+              ))}
             </div>
           </div>
+
           {/* content */}
           <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
-            <div className="max-w-4xl mx-auto w-full">
-              {renderTab()}
-              <div className="px-6 pb-6 pt-2">
-                <button
-                  onClick={resetTab}
-                  className="w-full border border-white/15 text-white/50 hover:text-white hover:border-white/40 font-semibold py-3 rounded-full text-[13px] transition-colors"
-                >
-                  Reset All
-                </button>
+            {tab === 'home' ? renderTab() : (
+              <div className="max-w-4xl mx-auto w-full">
+                {renderTab()}
+                <div className="px-6 pb-6 pt-2">
+                  <button onClick={resetTab}
+                    className="w-full border border-white/15 text-white/50 hover:text-white hover:border-white/40 font-semibold py-3 rounded-full text-[13px] transition-colors">
+                    Reset All
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
-          {/* tab bar */}
-          <div className="border-t border-[#1E3D38] px-2 pt-2 pb-5 bg-[#3D7068] flex justify-around shrink-0">
-            {tabs.map(t => {
-              const Icon   = t.icon;
-              const active = tab === t.id;
-              return (
-                <button key={t.id} onClick={() => switchTab(t.id)} className="flex flex-col items-center gap-1 py-1.5 px-3 transition-all">
-                  <Icon size={22} strokeWidth={active ? 2.5 : 2} className={active ? 'text-emerald-400' : 'text-white/60'} />
-                  <span className={`text-[10px] font-semibold tracking-wide ${active ? 'text-emerald-400' : 'text-white/60'}`}>{t.label}</span>
-                </button>
-              );
-            })}
+            )}
           </div>
         </div>
       );
