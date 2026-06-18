@@ -367,7 +367,8 @@
         sumItems(d.cash) + sumHoldings(d.investments) + sumAllRetirement(d) +
         sumItems(d.realEstate) + sumItems(d.vehicles) + sumItems(d.otherAssets);
       const liabilityKeys = ['creditCards','mortgage','autoLoans','studentLoans','otherDebts'];
-      const totalLiabilities = liabilityKeys.reduce((s, k) => s + sumItems(d[k]), 0);
+      const oldLiabilities = liabilityKeys.reduce((s, k) => s + sumItems(d[k]), 0);
+      const totalLiabilities = oldLiabilities + sumItems(d.liabilities);
       const netWorth     = totalAssets - totalLiabilities;
       const debtToAsset  = totalAssets > 0 ? totalLiabilities / totalAssets : 0;
       const liquidPct    = totalAssets > 0 ? sumItems(d.cash) / totalAssets : 0;
@@ -1045,9 +1046,26 @@
       );
     };
 
-    const LineItemEditor = ({ title, subtitle, placeholder, items, setItems, onBack }) => {
-      const update    = (i, key, val) => { const next = [...items]; next[i] = { ...next[i], [key]: val }; setItems(next); };
-      const addItem   = () => setItems([...items, { name: '', amount: '' }]);
+    const CATEGORY_PRESETS = {
+      housing:        [{ label: '🏠 Rent / Mortgage', name: 'Rent / Mortgage' }, { label: '⚡ Electric', name: 'Electric' }, { label: '💧 Water', name: 'Water' }, { label: '🌐 Internet', name: 'Internet' }, { label: '📦 Other', name: '' }],
+      transportation: [{ label: '⛽ Gas', name: 'Gas' }, { label: '🚗 Car Insurance', name: 'Car Insurance' }, { label: '🚌 Public Transit', name: 'Public Transit' }, { label: '🅿️ Parking', name: 'Parking' }, { label: '📦 Other', name: '' }],
+      food:           [{ label: '🛒 Groceries', name: 'Groceries' }, { label: '🍽️ Restaurants', name: 'Restaurants' }, { label: '☕ Coffee', name: 'Coffee' }, { label: '🚚 Delivery / Takeout', name: 'Delivery / Takeout' }, { label: '📦 Other', name: '' }],
+      health:         [{ label: '🏥 Health Insurance', name: 'Health Insurance' }, { label: '💊 Prescriptions', name: 'Prescriptions' }, { label: '🏋️ Gym', name: 'Gym' }, { label: '🦷 Dental', name: 'Dental' }, { label: '📦 Other', name: '' }],
+      personal:       [{ label: '📱 Phone', name: 'Phone' }, { label: '📺 Streaming', name: 'Streaming' }, { label: '💇 Personal Care', name: 'Personal Care' }, { label: '🛍️ Shopping', name: 'Shopping' }, { label: '📦 Other', name: '' }],
+      other:          [{ label: '🎁 Gifts', name: 'Gifts' }, { label: '💝 Charity', name: 'Charity' }, { label: '🐾 Pet Expenses', name: 'Pet Expenses' }, { label: '👶 Childcare', name: 'Childcare' }, { label: '📦 Other', name: '' }],
+      savings:        [{ label: '💼 401(k)', name: '401(k)' }, { label: '🏦 Roth IRA', name: 'Roth IRA' }, { label: '📈 Brokerage', name: 'Brokerage' }, { label: '🏦 Emergency Fund', name: 'Emergency Fund' }, { label: '📦 Other', name: '' }],
+      cash:           [{ label: '🏦 Checking', name: 'Checking' }, { label: '💰 Savings', name: 'Savings' }, { label: '📈 Money Market', name: 'Money Market' }, { label: '💵 Cash on Hand', name: 'Cash on Hand' }, { label: '📦 Other', name: '' }],
+      realEstate:     [{ label: '🏠 Primary Home', name: 'Primary Home' }, { label: '🏘️ Rental Property', name: 'Rental Property' }, { label: '🏖️ Vacation Home', name: 'Vacation Home' }, { label: '🏢 Commercial', name: 'Commercial' }, { label: '🌍 Land', name: 'Land' }, { label: '📦 Other', name: '' }],
+      vehicles:       [{ label: '🚗 Car', name: 'Car' }, { label: '🛻 Truck', name: 'Truck' }, { label: '🏍️ Motorcycle', name: 'Motorcycle' }, { label: '🚤 Boat', name: 'Boat' }, { label: '🚐 RV / Camper', name: 'RV / Camper' }, { label: '📦 Other', name: '' }],
+      otherAssets:    [{ label: '💼 Business Equity', name: 'Business Equity' }, { label: '💎 Jewelry', name: 'Jewelry' }, { label: '🎨 Art / Collectibles', name: 'Art / Collectibles' }, { label: '🪙 Crypto', name: 'Crypto' }, { label: '📦 Other', name: '' }],
+      liabilities:    [{ label: '💳 Credit Card', name: 'Credit Card' }, { label: '🏠 Mortgage', name: 'Mortgage' }, { label: '🚗 Auto Loan', name: 'Auto Loan' }, { label: '🎓 Student Loan', name: 'Student Loan' }, { label: '💰 Personal Loan', name: 'Personal Loan' }, { label: '🏥 Medical Debt', name: 'Medical Debt' }, { label: '📦 Other', name: '' }],
+    };
+
+    const LineItemEditor = ({ title, subtitle, placeholder, items, setItems, onBack, category }) => {
+      const [showMenu, setShowMenu] = useState(false);
+      const presets    = CATEGORY_PRESETS[category] || null;
+      const update     = (i, key, val) => { const next = [...items]; next[i] = { ...next[i], [key]: val }; setItems(next); };
+      const addItem    = (preset) => { setItems([...items, { name: preset ? preset.name : '', amount: '' }]); setShowMenu(false); };
       const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
       const total      = sumItems(items);
 
@@ -1062,7 +1080,7 @@
           <div className="px-6 pb-6">
             <h2 className="text-[28px] font-bold tracking-tight mb-1 text-white">{title}</h2>
             <p className="text-white/60 mb-6 text-[15px]">{subtitle}</p>
-            {items.length === 0 && (
+            {items.length === 0 && !showMenu && (
               <div className="text-center text-white/50 text-[14px] py-8">No items yet. Add your first one below.</div>
             )}
             {items.map((it, i) => (
@@ -1091,9 +1109,25 @@
                 </div>
               </div>
             ))}
-            <button onClick={addItem} className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
-              <Plus size={16} /> Add item
-            </button>
+            {presets && showMenu ? (
+              <div className="bg-[#4A7E75] rounded-2xl border border-[#1E3D38] mb-4 overflow-hidden shadow-lg">
+                {presets.map(t => (
+                  <button key={t.label} onClick={() => addItem(t)}
+                    className="w-full text-left px-5 py-3.5 text-[15px] font-medium text-white hover:bg-[#1E3D38] border-b border-[#1E3D38] last:border-0 transition-colors">
+                    {t.label}
+                  </button>
+                ))}
+                <button onClick={() => setShowMenu(false)}
+                  className="w-full text-center px-5 py-3 text-[13px] text-white/60 hover:bg-[#1E3D38] transition-colors">
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => presets ? setShowMenu(true) : addItem(null)}
+                className="w-full bg-[#4A7E75] hover:bg-[#1E3D38] text-white font-medium py-3 rounded-full mt-1 flex items-center justify-center gap-2 transition-colors">
+                <Plus size={16} /> Add item
+              </button>
+            )}
             <button onClick={onBack} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-full mt-4 transition-colors">
               Done
             </button>
@@ -1204,7 +1238,6 @@
     // ---------- Debt payment editor (typed categories) ----------
 
     const DEBT_PAYMENT_TYPES = [
-      { label: '🏠 Mortgage',      name: 'Mortgage',      emoji: '🏠' },
       { label: '💳 Credit Card',   name: 'Credit Card',   emoji: '💳' },
       { label: '🎓 Student Loan',  name: 'Student Loan',  emoji: '🎓' },
       { label: '🚗 Auto Loan',     name: 'Auto Loan',     emoji: '🚗' },
@@ -1358,6 +1391,7 @@
             title={meta.title}
             subtitle={meta.subtitle}
             placeholder={meta.placeholder}
+            category={drilledInto}
             items={data[drilledInto] || []}
             setItems={(items) => setData({ ...data, [drilledInto]: items })}
             onBack={() => setDrilledInto(null)}
@@ -1541,11 +1575,25 @@
             />
           );
         }
+        if (drilledInto === 'liabilities') {
+          return (
+            <LineItemEditor
+              title="Liabilities"
+              subtitle="All debts and money you owe."
+              placeholder="e.g. Chase Sapphire, Mortgage"
+              category="liabilities"
+              items={data.liabilities || []}
+              setItems={(items) => setData({ ...data, liabilities: items })}
+              onBack={() => setDrilledInto(null)}
+            />
+          );
+        }
         return (
           <LineItemEditor
             title={meta.title}
             subtitle={meta.subtitle}
             placeholder={meta.placeholder}
+            category={drilledInto}
             items={data[drilledInto] || []}
             setItems={(items) => setData({ ...data, [drilledInto]: items })}
             onBack={() => setDrilledInto(null)}
@@ -1577,11 +1625,7 @@
               <CategoryRow label="Vehicles" total={sumItems(data.vehicles)} items={data.vehicles} onClick={() => setDrilledInto('vehicles')} sublabel="cars, trucks, boats…" />
               <CategoryRow label="Other assets" total={sumItems(data.otherAssets)} items={data.otherAssets} onClick={() => setDrilledInto('otherAssets')} sublabel="collectibles, business equity…" />
               <div className="text-[11px] uppercase tracking-widest text-white mt-5 mb-2">Liabilities</div>
-              <CategoryRow label="Credit cards" total={sumItems(data.creditCards)} items={data.creditCards} onClick={() => setDrilledInto('creditCards')} sublabel="each card balance" />
-              <CategoryRow label="Mortgage" total={sumItems(data.mortgage)} items={data.mortgage} onClick={() => setDrilledInto('mortgage')} sublabel="home loans" />
-              <CategoryRow label="Auto loans" total={sumItems(data.autoLoans)} items={data.autoLoans} onClick={() => setDrilledInto('autoLoans')} sublabel="car loans, leases" />
-              <CategoryRow label="Student loans" total={sumItems(data.studentLoans)} items={data.studentLoans} onClick={() => setDrilledInto('studentLoans')} sublabel="federal, private" />
-              <CategoryRow label="Other debts" total={sumItems(data.otherDebts)} items={data.otherDebts} onClick={() => setDrilledInto('otherDebts')} sublabel="personal loans, medical…" />
+              <CategoryRow label="Liabilities" total={sumItems(data.liabilities)} items={data.liabilities} onClick={() => setDrilledInto('liabilities')} sublabel="credit cards, loans, mortgage…" />
             </div>
             <div>
               <div className="sticky top-[100px]">
@@ -2512,7 +2556,7 @@
     // ---------- main App ----------
 
     const INITIAL_BUDGET   = { income: [], housing: [], transportation: [], food: [], health: [], personal: [], debt: [], other: [], savings: [] };
-    const INITIAL_NETWORTH = { cash: [], investments: [], retirement: [], retirement401k: [], retirementRoth: [], retirementIRA: [], retirementOther: [], realEstate: [], vehicles: [], otherAssets: [], creditCards: [], mortgage: [], autoLoans: [], studentLoans: [], otherDebts: [] };
+    const INITIAL_NETWORTH = { cash: [], investments: [], retirement: [], retirement401k: [], retirementRoth: [], retirementIRA: [], retirementOther: [], realEstate: [], vehicles: [], otherAssets: [], creditCards: [], mortgage: [], autoLoans: [], studentLoans: [], otherDebts: [], liabilities: [] };
     const RETIREMENT_ACCOUNTS = [
       { key: 'retirement401k', label: '401(k)',           sublabel: 'employer-sponsored plan'     },
       { key: 'retirementRoth', label: 'Roth IRA',         sublabel: 'tax-free growth account'     },
